@@ -57,6 +57,9 @@ type Service struct {
 	initSyncBlocksSaveLock sync.Mutex
 	// Protected by the forkchoice lock; records the last validated engine update.
 	lastForkchoiceUpdate *executionForkchoice
+	// Protected by the forkchoice lock. Reconcile a skipped replay update
+	// when initial sync ends, even if no new block arrives.
+	deferredForkchoiceUpdate bool
 	// Protected by the forkchoice lock; retains only the removed head ancestry
 	// until its replacement is published and orphaned operations are recovered.
 	invalidatedHeadBlocks map[[32]byte]interfaces.ReadOnlySignedBeaconBlock
