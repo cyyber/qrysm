@@ -3,6 +3,7 @@ package blockchain
 import (
 	"context"
 	"errors"
+	"math/big"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -11,6 +12,7 @@ import (
 	statefeed "github.com/theQRL/qrysm/beacon-chain/core/feed/state"
 	"github.com/theQRL/qrysm/beacon-chain/execution"
 	mockExecution "github.com/theQRL/qrysm/beacon-chain/execution/testing"
+	executiontypes "github.com/theQRL/qrysm/beacon-chain/execution/types"
 	"github.com/theQRL/qrysm/beacon-chain/forkchoice"
 	forktypes "github.com/theQRL/qrysm/beacon-chain/forkchoice/types"
 	"github.com/theQRL/qrysm/beacon-chain/verification"
@@ -36,6 +38,56 @@ func (e *checkpointRecordingEngine) ForkchoiceUpdated(ctx context.Context, fcs *
 		head: bytesutil.ToBytes64(fcs.HeadBlockHash), safe: bytesutil.ToBytes64(fcs.SafeBlockHash), finalized: bytesutil.ToBytes64(fcs.FinalizedBlockHash),
 	})
 	return e.EngineClient.ForkchoiceUpdated(ctx, fcs, attr)
+}
+
+type replayEngine struct {
+	*checkpointRecordingEngine
+	canonical map[uint64]*executiontypes.HeaderInfo
+	tip       uint64
+}
+
+func (e *replayEngine) HeaderByNumber(_ context.Context, n *big.Int) (*executiontypes.HeaderInfo, error) {
+	if n == nil {
+		return e.canonical[e.tip], nil
+	}
+	return e.canonical[n.Uint64()], nil
+}
+
+func TestReceiveBlock_RestartReplayPreservesExecutionHead(t *testing.T) {
+	f := newBatchExecutionFixture(t, 6)
+	f.s.syncComplete = make(chan struct{})
+	f.engine.ErrNewPayload = nil
+	f.engine.ErrForkchoiceUpdated = nil
+	engine := &replayEngine{
+		checkpointRecordingEngine: &checkpointRecordingEngine{EngineClient: f.engine},
+		canonical:                 make(map[uint64]*executiontypes.HeaderInfo),
+		tip:                       5,
+	}
+	for _, b := range f.blks[:5] {
+		p, err := b.Block().Body().Execution()
+		require.NoError(t, err)
+		engine.canonical[p.BlockNumber()] = &executiontypes.HeaderInfo{
+			Number: new(big.Int).SetUint64(p.BlockNumber()), Hash: bytesutil.ToBytes64(p.BlockHash()),
+		}
+	}
+	f.s.cfg.ExecutionEngineCaller = engine
+
+	// The beacon node resumes at block 2 while execution has already reached 5.
+	// Importing 3 and 4 must advance the beacon head without rewinding execution.
+	for _, b := range f.blks[2:4] {
+		require.NoError(t, f.s.ReceiveBlock(f.ctx, b, b.Root()))
+		require.Equal(t, b.Root(), f.s.CachedHeadRoot())
+		require.Equal(t, 0, len(engine.checkpoints), "replay requested an older canonical execution head")
+	}
+	// Reconcile at the execution tip, then continue normal forward sync.
+	for i, b := range f.blks[4:] {
+		require.NoError(t, f.s.ReceiveBlock(f.ctx, b, b.Root()))
+		require.Equal(t, b.Root(), f.s.CachedHeadRoot())
+		require.Equal(t, i+1, len(engine.checkpoints))
+		p, err := b.Block().Body().Execution()
+		require.NoError(t, err)
+		require.Equal(t, bytesutil.ToBytes64(p.BlockHash()), engine.checkpoints[i].head)
+	}
 }
 
 type interruptedValidForkchoiceEngine struct {
