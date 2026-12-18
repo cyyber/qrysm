@@ -84,6 +84,7 @@ type validator struct {
 	startBalances                      map[[fieldparams.MLDSA87PubkeyLength]byte]uint64
 	dutiesLock                         sync.RWMutex
 	duties                             *qrysmpb.DutiesResponse
+	dutiesEpoch                        primitives.Epoch
 	previousDutyDependentRoot          []byte
 	currentDutyDependentRoot           []byte
 	prevBalance                        map[[fieldparams.MLDSA87PubkeyLength]byte]uint64
@@ -635,6 +636,7 @@ func (v *validator) UpdateDuties(ctx context.Context, slot primitives.Slot) erro
 
 	v.dutiesLock.Lock()
 	v.duties = resp
+	v.dutiesEpoch = req.Epoch
 	v.previousDutyDependentRoot = previousDutyDependentRoot
 	v.currentDutyDependentRoot = currentDutyDependentRoot
 	v.logDuties(slot, v.duties.CurrentEpochDuties, v.duties.NextEpochDuties)

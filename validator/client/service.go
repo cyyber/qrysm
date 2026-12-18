@@ -69,6 +69,7 @@ type ValidatorService struct {
 	endpoint              string
 	ctx                   context.Context
 	validator             iface.Validator
+	shutdown              dutyAwareShutdown
 	db                    db.Database
 	grpcHeaders           []string
 	graffiti              []byte
@@ -240,7 +241,16 @@ func (v *ValidatorService) Start() {
 	close(tempChan)
 
 	v.validator = valStruct
-	go runWithRecovery(v.ctx, v.validator, v.waitForRunnerRecovery)
+	v.shutdown.hasRewardedDuty = valStruct.hasRewardedDutyAt
+	go runWithRecovery(v.ctx, v.validator, v.waitForRunnerRecovery, &v.shutdown)
+}
+
+// WaitForDutyAwareShutdown waits for the active runner to finish rewarded duties
+// and leave time to restart, unless interrupted or the shutdown limit expires.
+func (v *ValidatorService) WaitForDutyAwareShutdown(ctx context.Context) {
+	if tracker := v.shutdown.active.Load(); tracker != nil {
+		tracker.wait(ctx)
+	}
 }
 
 // Stop the validator service.

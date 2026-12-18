@@ -10,7 +10,9 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/gorilla/mux"
@@ -19,6 +21,7 @@ import (
 	"github.com/theQRL/go-qrl/common/hexutil"
 	gatewaymiddleware "github.com/theQRL/qrysm/api/gateway/apimiddleware"
 	"github.com/theQRL/qrysm/cmd/validator/flags"
+	"github.com/theQRL/qrysm/config/features"
 	field_params "github.com/theQRL/qrysm/config/fieldparams"
 	"github.com/theQRL/qrysm/config/params"
 	validatorserviceconfig "github.com/theQRL/qrysm/config/validator/service"
@@ -172,6 +175,49 @@ func TestValidatorGateway_KeymanagerAliasesRequireSameAuth(t *testing.T) {
 
 			require.Equal(t, tt.wantCode, rr.Code)
 			assert.Equal(t, true, strings.Contains(rr.Body.String(), tt.wantBody))
+		})
+	}
+}
+
+func TestDutyAwareShutdownSignals(t *testing.T) {
+	for _, tc := range []struct {
+		name            string
+		disabled, force bool
+	}{
+		{name: "finish duties"},
+		{name: "second interrupt", force: true},
+		{name: "opt out", disabled: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Cleanup(features.InitWithReset(&features.Flags{DisableDutyAwareShutdown: tc.disabled}))
+			synctest.Test(t, func(t *testing.T) {
+				ctx, cancel := context.WithCancel(t.Context())
+				defer cancel()
+				c := &ValidatorClient{ctx: ctx, cancel: cancel, stop: make(chan struct{})}
+				signals := make(chan os.Signal)
+				finished := make(chan struct{})
+				waited := false
+				go c.handleSignals(signals, func(waitCtx context.Context) {
+					waited = true
+					select {
+					case <-finished:
+					case <-waitCtx.Done():
+					}
+				})
+				signals <- syscall.SIGTERM
+				synctest.Wait()
+				require.Equal(t, !tc.disabled, waited)
+				if !tc.disabled {
+					require.NoError(t, ctx.Err())
+					if tc.force {
+						signals <- syscall.SIGINT
+					} else {
+						close(finished)
+					}
+				}
+				synctest.Wait()
+				require.Equal(t, context.Canceled, ctx.Err())
+			})
 		})
 	}
 }

@@ -142,23 +142,61 @@ func (c *ValidatorClient) Start() {
 	c.lock.Unlock()
 
 	go func() {
-		sigc := make(chan os.Signal, 1)
+		sigc := make(chan os.Signal, 2)
 		signal.Notify(sigc, syscall.SIGINT, syscall.SIGTERM)
 		defer signal.Stop(sigc)
-		<-sigc
-		log.Info("Got interrupt, shutting down...")
-		go c.Close()
-		for i := 10; i > 0; i-- {
-			<-sigc
-			if i > 1 {
-				log.WithField("times", i-1).Info("Already shutting down, interrupt more to panic.")
-			}
-		}
-		panic("Panic closing the validator client") // lint:nopanic -- This is just resurfacing the original panic.
+		c.handleSignals(sigc, c.waitForDutyAwareShutdown)
 	}()
 
 	// Wait for stop channel to be closed.
 	<-stop
+}
+
+// Keep RPCs alive through the first interrupt. A second interrupt cancels
+// only the wait. Programmatic Close remains immediate.
+func (c *ValidatorClient) handleSignals(sigc <-chan os.Signal, waitForDuties func(context.Context)) {
+	select {
+	case <-c.stop:
+		return
+	case <-sigc:
+	}
+	log.Info("Got interrupt, shutting down...")
+	ctx, cancel := context.WithCancel(c.ctx)
+	defer cancel()
+	go func() {
+		if !features.Get().DisableDutyAwareShutdown {
+			waitForDuties(ctx)
+		}
+		c.Close()
+	}()
+
+	select {
+	case <-c.stop:
+		return
+	case <-sigc:
+		log.Info("Got another interrupt, stopping immediately")
+		cancel()
+	}
+	for i := 10; i > 0; i-- {
+		select {
+		case <-c.stop:
+			return
+		case <-sigc:
+		}
+		if i > 1 {
+			log.WithField("times", i-1).Info("Already shutting down, interrupt more to panic.")
+		}
+	}
+	panic("Panic closing the validator client") // lint:nopanic -- This is just resurfacing the original panic.
+}
+
+func (c *ValidatorClient) waitForDutyAwareShutdown(ctx context.Context) {
+	var vs *client.ValidatorService
+	if err := c.services.FetchService(&vs); err != nil {
+		log.WithError(err).Debug("No validator service, stopping immediately")
+		return
+	}
+	vs.WaitForDutyAwareShutdown(ctx)
 }
 
 // Close handles graceful shutdown of the system.

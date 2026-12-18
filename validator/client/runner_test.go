@@ -3,7 +3,6 @@ package client
 import (
 	"context"
 	"math/bits"
-	"sync"
 	"testing"
 	"time"
 
@@ -31,13 +30,13 @@ func cancelledContext() context.Context {
 
 func TestCancelledContext_CleansUpValidator(t *testing.T) {
 	v := &testutil.FakeValidator{Km: &mockKeymanager{accountsChangedFeed: &event.Feed{}}}
-	require.NoError(t, run(cancelledContext(), v))
+	require.NoError(t, run(cancelledContext(), v, nil))
 	assert.Equal(t, true, v.DoneCalled, "Expected Done() to be called")
 }
 
 func TestCancelledContext_WaitsForChainStart(t *testing.T) {
 	v := &testutil.FakeValidator{Km: &mockKeymanager{accountsChangedFeed: &event.Feed{}}}
-	require.NoError(t, run(cancelledContext(), v))
+	require.NoError(t, run(cancelledContext(), v, nil))
 	assert.Equal(t, 1, v.WaitForChainStartCalled, "Expected WaitForChainStart() to be called")
 }
 
@@ -54,7 +53,7 @@ func TestRetry_On_ConnectionError(t *testing.T) {
 	backOffPeriod = 10 * time.Millisecond
 	ctx, cancel := context.WithCancel(context.Background())
 	runErr := make(chan error, 1)
-	go func() { runErr <- run(ctx, v) }()
+	go func() { runErr <- run(ctx, v, nil) }()
 	// each step will fail (retry times)=10 this sleep times will wait more then
 	// the time it takes for all steps to succeed before main loop.
 	time.Sleep(time.Duration(retry*6) * backOffPeriod)
@@ -69,7 +68,7 @@ func TestRetry_On_ConnectionError(t *testing.T) {
 
 func TestCancelledContext_WaitsForActivation(t *testing.T) {
 	v := &testutil.FakeValidator{Km: &mockKeymanager{accountsChangedFeed: &event.Feed{}}}
-	require.NoError(t, run(cancelledContext(), v))
+	require.NoError(t, run(cancelledContext(), v, nil))
 	assert.Equal(t, 1, v.WaitForActivationCalled, "Expected WaitForActivation() to be called")
 }
 
@@ -79,7 +78,7 @@ func TestRun_ReturnsKeymanagerError(t *testing.T) {
 		KeymanagerErr:      errors.New("boom"),
 	}
 
-	err := run(context.Background(), v)
+	err := run(context.Background(), v, nil)
 
 	require.ErrorContains(t, "could not get keymanager", err)
 	assert.Equal(t, true, v.DoneCalled, "Expected Done() to be called")
@@ -99,7 +98,7 @@ func TestRunWithRecovery_RestartsAfterStartupError(t *testing.T) {
 		return nil
 	}
 
-	go runWithRecovery(ctx, v, waitForRecovery)
+	go runWithRecovery(ctx, v, waitForRecovery, nil)
 	time.Sleep(50 * time.Millisecond)
 	cancel()
 	time.Sleep(20 * time.Millisecond)
@@ -121,7 +120,7 @@ func TestRunWithRecovery_RestartsAfterBlockStreamError(t *testing.T) {
 		return nil
 	}
 
-	go runWithRecovery(ctx, v, waitForRecovery)
+	go runWithRecovery(ctx, v, waitForRecovery, nil)
 	time.Sleep(50 * time.Millisecond)
 	cancel()
 	time.Sleep(20 * time.Millisecond)
@@ -154,12 +153,11 @@ func TestPerformRoles_CancelsSlotContextWhenComplete(t *testing.T) {
 	}
 
 	_, span := trace.StartSpan(context.Background(), "test.performRoles")
-	var wg sync.WaitGroup
 	allRoles := map[[field_params.MLDSA87PubkeyLength]byte][]iface.ValidatorRole{
 		{1}: {iface.RoleUnknown},
 	}
 
-	performRoles(slotCtx, allRoles, observer, primitives.Slot(1), &wg, span, cancel)
+	performRoles(slotCtx, allRoles, observer, primitives.Slot(1), span, cancel, nil)
 
 	var observedCtx context.Context
 	select {
@@ -189,7 +187,7 @@ func TestRun_UsesCurrentSlotAfterActivation(t *testing.T) {
 		cancel()
 	}()
 
-	require.NoError(t, run(ctx, v))
+	require.NoError(t, run(ctx, v, nil))
 
 	expectedSlot := uint64(slots.CurrentSlot(genesisTime))
 	assert.Equal(t, expectedSlot, v.UpdateDutiesArg1, "Expected initial UpdateDuties() to use the current slot")
@@ -210,7 +208,7 @@ func TestUpdateDuties_NextSlot(t *testing.T) {
 		cancel()
 	}()
 
-	require.NoError(t, run(ctx, v))
+	require.NoError(t, run(ctx, v, nil))
 
 	require.Equal(t, true, v.UpdateDutiesCalled, "Expected UpdateAssignments(%d) to be called", slot)
 	assert.Equal(t, uint64(slot), v.UpdateDutiesArg1, "UpdateAssignments was called with wrong argument")
@@ -231,7 +229,7 @@ func TestUpdateDuties_HandlesError(t *testing.T) {
 	}()
 	v.UpdateDutiesRet = errors.New("bad")
 
-	require.NoError(t, run(ctx, v))
+	require.NoError(t, run(ctx, v, nil))
 
 	require.LogsContain(t, hook, "Failed to update assignments")
 }
@@ -249,7 +247,7 @@ func TestRoleAt_NextSlot(t *testing.T) {
 		cancel()
 	}()
 
-	require.NoError(t, run(ctx, v))
+	require.NoError(t, run(ctx, v, nil))
 
 	require.Equal(t, true, v.RoleAtCalled, "Expected RoleAt(%d) to be called", slot)
 	assert.Equal(t, uint64(slot), v.RoleAtArg1, "RoleAt called with the wrong arg")
@@ -269,7 +267,7 @@ func TestAttests_NextSlot(t *testing.T) {
 
 		cancel()
 	}()
-	require.NoError(t, run(ctx, v))
+	require.NoError(t, run(ctx, v, nil))
 	<-attSubmitted
 	require.Equal(t, true, v.AttestToBlockHeadCalled, "SubmitAttestation(%d) was not called", slot)
 	assert.Equal(t, uint64(slot), v.AttestToBlockHeadArg1, "SubmitAttestation was called with wrong arg")
@@ -289,7 +287,7 @@ func TestProposes_NextSlot(t *testing.T) {
 
 		cancel()
 	}()
-	require.NoError(t, run(ctx, v))
+	require.NoError(t, run(ctx, v, nil))
 	<-blockProposed
 	require.Equal(t, true, v.ProposeBlockCalled, "ProposeBlock(%d) was not called", slot)
 	assert.Equal(t, uint64(slot), v.ProposeBlockArg1, "ProposeBlock was called with wrong arg")
@@ -310,7 +308,7 @@ func TestBothProposesAndAttests_NextSlot(t *testing.T) {
 
 		cancel()
 	}()
-	require.NoError(t, run(ctx, v))
+	require.NoError(t, run(ctx, v, nil))
 	<-attSubmitted
 	<-blockProposed
 	require.Equal(t, true, v.AttestToBlockHeadCalled, "SubmitAttestation(%d) was not called", slot)
@@ -380,7 +378,7 @@ func TestUpdateProposerSettingsAt_EpochStart(t *testing.T) {
 		cancel()
 	}()
 
-	require.NoError(t, run(ctx, v))
+	require.NoError(t, run(ctx, v, nil))
 	assert.LogsContain(t, hook, "updated proposer settings")
 }
 
@@ -406,7 +404,7 @@ func TestUpdateProposerSettingsAt_EpochEndOk(t *testing.T) {
 		cancel()
 	}()
 
-	require.NoError(t, run(ctx, v))
+	require.NoError(t, run(ctx, v, nil))
 	// can't test "Failed to update proposer settings" because of log.fatal
 	assert.LogsContain(t, hook, "Mock updated proposer settings")
 }
@@ -437,6 +435,6 @@ func TestUpdateProposerSettings_ContinuesAfterValidatorRegistrationFails(t *test
 
 		cancel()
 	}()
-	require.NoError(t, run(ctx, v))
+	require.NoError(t, run(ctx, v, nil))
 	assert.LogsContain(t, hook, ErrBuilderValidatorRegistration.Error())
 }
