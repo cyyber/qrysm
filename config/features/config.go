@@ -55,7 +55,7 @@ type Flags struct {
 	AttestTimely bool // AttestTimely fixes #8185. It is gated behind a flag to ensure beacon node's fix can safely roll out first. We'll invert this in v1.1.0.
 
 	EnableSlasher                   bool // Enable slasher in the beacon node runtime.
-	DisableDutyAwareShutdown        bool // Stop the validator immediately on the first interrupt.
+	DisableDutyAwareShutdown        bool // Disable postponing the validator client shutdown until a restart would not miss any rewarded duty.
 	EnableSlashingProtectionPruning bool // EnableSlashingProtectionPruning for the validator client.
 
 	SaveFullExecutionPayloads bool // Save full beacon blocks with execution payloads in the database.

@@ -2,230 +2,426 @@ package client
 
 import (
 	"context"
+	"sync"
 	"testing"
 	"testing/synctest"
 	"time"
 
-	"github.com/theQRL/qrysm/async/event"
+	"github.com/golang/mock/gomock"
+	"github.com/pkg/errors"
+	logTest "github.com/sirupsen/logrus/hooks/test"
 	fieldparams "github.com/theQRL/qrysm/config/fieldparams"
 	"github.com/theQRL/qrysm/config/params"
 	"github.com/theQRL/qrysm/consensus-types/primitives"
+	"github.com/theQRL/qrysm/encoding/bytesutil"
 	qrysmpb "github.com/theQRL/qrysm/proto/qrysm/v1alpha1"
 	"github.com/theQRL/qrysm/testing/require"
 	"github.com/theQRL/qrysm/time/slots"
 	"github.com/theQRL/qrysm/validator/client/iface"
-	"github.com/theQRL/qrysm/validator/client/testutil"
+	"go.opencensus.io/trace"
 )
 
-func useShutdownSlots(t *testing.T, seconds uint64) {
+const (
+	testDutyAwareShutdownSlotDuration  = time.Second
+	testDutyAwareShutdownRestartBudget = 100 * time.Millisecond
+	testDutyAwareShutdownMaxWait       = 2 * testDutyAwareShutdownSlotDuration
+)
+
+// setupDutyAwareShutdownTest uses short slots, and returns a tracker and a genesis time
+// such that the current time is `offset` into a slot.
+func setupDutyAwareShutdownTest(t *testing.T, offset time.Duration) (*dutyAwareShutdownTracker, uint64) {
 	params.SetupTestConfigCleanup(t)
 	cfg := params.BeaconConfig().Copy()
-	cfg.SecondsPerSlot = seconds
+	cfg.SecondsPerSlot = uint64(testDutyAwareShutdownSlotDuration / time.Second)
 	params.OverrideBeaconConfig(cfg)
+
+	tracker := newDutyAwareShutdownTracker()
+	tracker.restartBudget = testDutyAwareShutdownRestartBudget
+	tracker.maxWait = testDutyAwareShutdownMaxWait
+
+	genesis := uint64(time.Now().Add(-10 * testDutyAwareShutdownSlotDuration).Unix())
+	time.Sleep(offset)
+	return tracker, genesis
 }
 
-func waitForShutdown(ctx context.Context, svc *ValidatorService) <-chan struct{} {
-	done := make(chan struct{})
+// slotStart returns the start time of the slot.
+func slotStart(t *testing.T, genesis uint64, slot primitives.Slot) time.Time {
+	start, err := slots.ToTime(genesis, slot)
+	require.NoError(t, err)
+
+	return start
+}
+
+// everySlot reports a rewarded duty at every slot.
+func everySlot(primitives.Slot) bool { return true }
+
+// waitAsync runs the tracker wait in a goroutine, and returns a channel
+// receiving the time at which the wait returned.
+func waitAsync(ctx context.Context, tracker *dutyAwareShutdownTracker) <-chan time.Time {
+	returned := make(chan time.Time, 1)
 	go func() {
-		svc.WaitForDutyAwareShutdown(ctx)
-		close(done)
+		tracker.wait(ctx)
+		returned <- time.Now()
 	}()
-	return done
+
+	return returned
 }
 
-func checkShutdown(t *testing.T, done <-chan struct{}, want bool) {
-	t.Helper()
-	synctest.Wait()
+func receive(t *testing.T, returned <-chan time.Time) time.Time {
 	select {
-	case <-done:
-		require.Equal(t, true, want, "shutdown returned early")
-	default:
-		require.Equal(t, false, want, "shutdown still waiting")
+	case at := <-returned:
+		return at
+	case <-time.After(5 * testDutyAwareShutdownSlotDuration):
+		t.Fatal("wait did not return")
+		return time.Time{}
 	}
 }
 
-func TestDutyAwareShutdownWindow(t *testing.T) {
-	for _, tc := range []struct {
-		name     string
-		seconds  uint64
-		offset   time.Duration
-		nextDuty bool
-		waitNext bool
-	}{
-		{"devnet at quarter slot cutoff", 5, 3750 * time.Millisecond, true, false},
-		{"devnet after cutoff", 5, 3751 * time.Millisecond, true, true},
-		{"no next duty", 5, 4900 * time.Millisecond, false, false},
-		{"mainnet at three second cutoff", 60, 57 * time.Second, true, false},
-		{"mainnet after cutoff", 60, 58 * time.Second, true, true},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			useShutdownSlots(t, tc.seconds)
-			synctest.Test(t, func(t *testing.T) {
-				svc := new(ValidatorService)
-				svc.shutdown.hasRewardedDuty = func(s primitives.Slot) bool { return s == 1 || tc.nextDuty }
-				genesis := uint64(time.Now().Unix()) - tc.seconds
-				tracker := svc.shutdown.start(genesis)
-				defer tracker.stop()
-				time.Sleep(tc.offset)
-				tracker.markDone(1)
-				done := waitForShutdown(t.Context(), svc)
-				checkShutdown(t, done, !tc.waitNext)
-				if tc.waitNext {
-					time.Sleep(time.Until(slots.StartTime(genesis, 2)))
-					checkShutdown(t, done, false)
-					tracker.markDone(2)
-					checkShutdown(t, done, true)
-				}
-			})
-		})
+func TestDutyAwareShutdownTrackerWait(t *testing.T) {
+	// Qrysm uses whole Unix seconds for genesis. Start each case on a
+	// second boundary and advance the test clock to the requested offset.
+	run := func(name string, f func(*testing.T)) {
+		t.Run(name, func(t *testing.T) { synctest.Test(t, f) })
 	}
-}
 
-func TestDutyAwareShutdownDeadlineSpansSlots(t *testing.T) {
-	useShutdownSlots(t, 5)
-	synctest.Test(t, func(t *testing.T) {
-		svc := new(ValidatorService)
-		svc.shutdown.hasRewardedDuty = func(primitives.Slot) bool { return true }
-		tracker := svc.shutdown.start(uint64(time.Now().Unix()) - 5)
-		defer tracker.stop()
-		done := waitForShutdown(t.Context(), svc)
-		checkShutdown(t, done, false)
-		// The first proposal finishes too late to restart before slot 2.
-		time.Sleep(4 * time.Second)
-		tracker.markDone(1)
-		checkShutdown(t, done, false)
-		time.Sleep(3 * time.Second)
-		checkShutdown(t, done, false)
-		// Waiting for the next slot must not reset the original 8s limit.
-		time.Sleep(time.Second)
-		checkShutdown(t, done, true)
+	run("nil tracker", func(t *testing.T) {
+		var tracker *dutyAwareShutdownTracker
+		tracker.start(uint64(time.Now().Unix()), everySlot)
+		tracker.stop()
+		tracker.wait(t.Context())
+	})
+
+	run("runner inactive", func(t *testing.T) {
+		tracker, _ := setupDutyAwareShutdownTest(t, 0)
+
+		start := time.Now()
+		tracker.wait(t.Context())
+		require.Equal(t, true, time.Since(start) < testDutyAwareShutdownSlotDuration/10)
+	})
+
+	run("done before cutoff", func(t *testing.T) {
+		hook := logTest.NewGlobal()
+		tracker, genesis := setupDutyAwareShutdownTest(t, 50*time.Millisecond)
+		tracker.start(genesis, everySlot)
+		slot := slots.CurrentSlot(genesis)
+
+		returned := waitAsync(t.Context(), tracker)
+
+		// Not done yet.
+		select {
+		case <-returned:
+			t.Fatal("wait returned before the duties were done")
+		case <-time.After(50 * time.Millisecond):
+		}
+
+		tracker.markDone(slot)
+		at := receive(t, returned)
+
+		require.Equal(t, slot, slots.Duration(time.Unix(int64(genesis), 0), at))
+		require.Equal(t, true, at.Before(slotStart(t, genesis, slot+1).Add(-testDutyAwareShutdownRestartBudget)))
+		require.LogsContain(t, hook, "Waiting for the rewarded duties of the slot")
+	})
+
+	run("already done", func(t *testing.T) {
+		tracker, genesis := setupDutyAwareShutdownTest(t, 50*time.Millisecond)
+		tracker.start(genesis, everySlot)
+		slot := slots.CurrentSlot(genesis)
+		tracker.markDone(slot)
+
+		at := receive(t, waitAsync(t.Context(), tracker))
+		require.Equal(t, slot, slots.Duration(time.Unix(int64(genesis), 0), at))
+	})
+
+	run("done after cutoff", func(t *testing.T) {
+		tracker, genesis := setupDutyAwareShutdownTest(t, 50*time.Millisecond)
+		tracker.start(genesis, everySlot)
+		slot := slots.CurrentSlot(genesis)
+
+		returned := waitAsync(t.Context(), tracker)
+
+		// The duties of the current slot are done after the cutoff.
+		cutoff := slotStart(t, genesis, slot+1).Add(-testDutyAwareShutdownRestartBudget)
+		time.Sleep(time.Until(cutoff.Add(testDutyAwareShutdownRestartBudget / 2)))
+		tracker.markDone(slot)
+
+		select {
+		case <-returned:
+			t.Fatal("wait returned after the cutoff")
+		case <-time.After(testDutyAwareShutdownRestartBudget):
+		}
+
+		// The duties of the next slot are done before the cutoff.
+		time.Sleep(time.Until(slotStart(t, genesis, slot+1).Add(50 * time.Millisecond)))
+		tracker.markDone(slot + 1)
+
+		at := receive(t, returned)
+		require.Equal(t, slot+1, slots.Duration(time.Unix(int64(genesis), 0), at))
+	})
+
+	run("requested after cutoff", func(t *testing.T) {
+		hook := logTest.NewGlobal()
+		tracker, genesis := setupDutyAwareShutdownTest(t, testDutyAwareShutdownSlotDuration-testDutyAwareShutdownRestartBudget/2)
+		tracker.start(genesis, everySlot)
+		slot := slots.CurrentSlot(genesis)
+		tracker.markDone(slot)
+
+		returned := waitAsync(t.Context(), tracker)
+
+		select {
+		case <-returned:
+			t.Fatal("wait returned after the cutoff")
+		case <-time.After(testDutyAwareShutdownRestartBudget):
+		}
+
+		tracker.markDone(slot + 1)
+		at := receive(t, returned)
+		require.Equal(t, slot+1, slots.Duration(time.Unix(int64(genesis), 0), at))
+
+		// The wait for the rewarded duties of the next slot is logged only once.
+		require.LogsContain(t, hook, "Too late in the slot to restart before the next one")
+		require.LogsDoNotContain(t, hook, "Waiting for the rewarded duties of the slot")
+	})
+
+	run("current slot without rewarded duty", func(t *testing.T) {
+		tracker, genesis := setupDutyAwareShutdownTest(t, 50*time.Millisecond)
+		slot := slots.CurrentSlot(genesis)
+		tracker.start(genesis, func(s primitives.Slot) bool { return s != slot })
+
+		// The slot is not marked as done.
+		at := receive(t, waitAsync(t.Context(), tracker))
+		require.Equal(t, slot, slots.Duration(time.Unix(int64(genesis), 0), at))
+	})
+
+	run("requested after cutoff, next slot without rewarded duty", func(t *testing.T) {
+		tracker, genesis := setupDutyAwareShutdownTest(t, testDutyAwareShutdownSlotDuration-testDutyAwareShutdownRestartBudget/2)
+		slot := slots.CurrentSlot(genesis)
+		tracker.start(genesis, func(s primitives.Slot) bool { return s != slot+1 })
+		tracker.markDone(slot)
+
+		at := receive(t, waitAsync(t.Context(), tracker))
+		require.Equal(t, slot, slots.Duration(time.Unix(int64(genesis), 0), at))
+	})
+
+	run("give up", func(t *testing.T) {
+		tracker, genesis := setupDutyAwareShutdownTest(t, 50*time.Millisecond)
+		tracker.start(genesis, everySlot)
+
+		start := time.Now()
+		at := receive(t, waitAsync(t.Context(), tracker))
+
+		elapsed := at.Sub(start)
+		require.Equal(t, true, elapsed >= testDutyAwareShutdownMaxWait)
+		require.Equal(t, true, elapsed < testDutyAwareShutdownMaxWait+testDutyAwareShutdownSlotDuration/2)
+	})
+
+	run("context canceled", func(t *testing.T) {
+		tracker, genesis := setupDutyAwareShutdownTest(t, 50*time.Millisecond)
+		tracker.start(genesis, everySlot)
+
+		ctx, cancel := context.WithCancel(t.Context())
+		returned := waitAsync(ctx, tracker)
+		cancel()
+
+		at := receive(t, returned)
+		require.Equal(t, slots.CurrentSlot(genesis), slots.Duration(time.Unix(int64(genesis), 0), at))
+	})
+
+	run("runner stops", func(t *testing.T) {
+		tracker, genesis := setupDutyAwareShutdownTest(t, 50*time.Millisecond)
+		tracker.start(genesis, everySlot)
+
+		returned := waitAsync(t.Context(), tracker)
+		tracker.stop()
+
+		at := receive(t, returned)
+		require.Equal(t, slots.CurrentSlot(genesis), slots.Duration(time.Unix(int64(genesis), 0), at))
 	})
 }
 
-func TestDutyAwareShutdownLifecycle(t *testing.T) {
-	useShutdownSlots(t, 5)
-	synctest.Test(t, func(t *testing.T) {
-		svc := new(ValidatorService)
-		checkShutdown(t, waitForShutdown(t.Context(), svc), true)
-		svc.shutdown.hasRewardedDuty = func(s primitives.Slot) bool { return s != 1 }
-		genesis := uint64(time.Now().Unix()) - 5
-		first := svc.shutdown.start(genesis)
-		checkShutdown(t, waitForShutdown(t.Context(), svc), true) // No current duty.
-		time.Sleep(4 * time.Second)
-		done := waitForShutdown(t.Context(), svc)
-		checkShutdown(t, done, false)
-		first.stop()
-		checkShutdown(t, done, true)
+func TestDutyAwareShutdownTrackerMarkDone(t *testing.T) {
+	t.Run("nil tracker", func(t *testing.T) {
+		var tracker *dutyAwareShutdownTracker
+		tracker.markDone(1)
+	})
 
-		time.Sleep(time.Second)
-		second := svc.shutdown.start(genesis)
-		defer second.stop()
-		ctx, cancel := context.WithCancel(t.Context())
-		done = waitForShutdown(ctx, svc)
-		first.markDone(2) // Late worker from the old run.
-		checkShutdown(t, done, false)
-		cancel()
-		checkShutdown(t, done, true)
-
-		for s := primitives.Slot(2); s < 100; s++ {
-			second.markDone(s)
+	t.Run("prunes old slots", func(t *testing.T) {
+		tracker := newDutyAwareShutdownTracker()
+		for slot := range primitives.Slot(10) {
+			tracker.markDone(slot)
 		}
-		require.Equal(t, 2, len(second.done))
+
+		require.Equal(t, 2, len(tracker.done))
 	})
 }
 
 func TestHasRewardedDutyAt(t *testing.T) {
-	v := new(validator)
-	require.Equal(t, true, v.hasRewardedDutyAt(2))
-	end := params.BeaconConfig().SlotsPerEpoch - 1
-	duty := &qrysmpb.DutiesResponse_Duty{AttesterSlot: 1, ProposerSlots: []primitives.Slot{2, 3}}
-	next := new(qrysmpb.DutiesResponse_Duty)
-	v.duties = &qrysmpb.DutiesResponse{
-		CurrentEpochDuties: []*qrysmpb.DutiesResponse_Duty{nil, duty},
-		NextEpochDuties:    []*qrysmpb.DutiesResponse_Duty{nil, next},
-	}
-	require.Equal(t, true, v.hasRewardedDutyAt(1))
-	require.Equal(t, true, v.hasRewardedDutyAt(3))
-	require.Equal(t, false, v.hasRewardedDutyAt(4))
-	require.Equal(t, true, v.hasRewardedDutyAt(end+1))
-	duty.IsSyncCommittee = true
-	require.Equal(t, true, v.hasRewardedDutyAt(4))
-	require.Equal(t, false, v.hasRewardedDutyAt(end))
-	next.IsSyncCommittee = true
-	require.Equal(t, true, v.hasRewardedDutyAt(end))
-	v.duties.NextEpochDuties = nil
-	require.Equal(t, true, v.hasRewardedDutyAt(end))
-	v.dutiesLock.Lock()
-	defer v.dutiesLock.Unlock()
-	require.Equal(t, true, v.hasRewardedDutyAt(end))
-}
+	// The duties are for epoch 0.
+	const (
+		attesterSlot = primitives.Slot(3)
+		proposerSlot = primitives.Slot(5)
+		otherSlot    = primitives.Slot(6)
+	)
+	epochEnd := params.BeaconConfig().SlotsPerEpoch - 1
 
-type shutdownValidator struct {
-	*testutil.FakeValidator
-	proposal chan context.Context
-	release  chan struct{}
-}
+	attester := &qrysmpb.DutiesResponse_Duty{PublicKey: []byte{1}, ValidatorIndex: 1, AttesterSlot: attesterSlot, ProposerSlots: []primitives.Slot{proposerSlot}}
+	syncMember := &qrysmpb.DutiesResponse_Duty{PublicKey: []byte{2}, ValidatorIndex: 2, AttesterSlot: attesterSlot, IsSyncCommittee: true}
 
-func (v *shutdownValidator) SlotDeadline(slot primitives.Slot) time.Time {
-	return slots.StartTime(v.GenesisT, slot+1)
-}
-
-func (v *shutdownValidator) ProposeBlock(ctx context.Context, _ primitives.Slot, _ [fieldparams.MLDSA87PubkeyLength]byte) {
-	v.proposal <- ctx
-	select {
-	case <-v.release:
-	case <-ctx.Done():
-	}
-}
-
-func (v *shutdownValidator) SubmitAggregateAndProof(ctx context.Context, _ primitives.Slot, _ [fieldparams.MLDSA87PubkeyLength]byte) {
-	<-ctx.Done()
-}
-
-// Reproduce an interrupt while the proposer is waiting for its beacon RPC.
-// Closing the service must wait for the proposal, but not for an aggregation.
-func TestDutyAwareShutdownDuringProposal(t *testing.T) {
-	useShutdownSlots(t, 5)
-	synctest.Test(t, func(t *testing.T) {
-		ticks := make(chan primitives.Slot)
-		v := &shutdownValidator{
-			FakeValidator: &testutil.FakeValidator{
-				GenesisT:    uint64(time.Now().Unix()) - 32*5,
-				Km:          &mockKeymanager{accountsChangedFeed: &event.Feed{}},
-				NextSlotRet: ticks,
-				RolesAtRet:  []iface.ValidatorRole{iface.RoleProposer, iface.RoleAggregator},
-			},
-			proposal: make(chan context.Context),
-			release:  make(chan struct{}),
+	testDuties := func(duty *qrysmpb.DutiesResponse_Duty) *qrysmpb.DutiesResponse {
+		return &qrysmpb.DutiesResponse{
+			CurrentEpochDuties: []*qrysmpb.DutiesResponse_Duty{duty},
+			NextEpochDuties:    []*qrysmpb.DutiesResponse_Duty{{ValidatorIndex: duty.ValidatorIndex}},
 		}
-		svc := new(ValidatorService)
-		svc.shutdown.hasRewardedDuty = func(slot primitives.Slot) bool { return slot == 33 }
-		ctx, cancel := context.WithCancel(t.Context())
-		defer cancel()
-		result := make(chan error, 1)
-		go func() { result <- run(ctx, v, &svc.shutdown) }()
-		synctest.Wait()
-		time.Sleep(5 * time.Second)
-		ticks <- 33
-		rpc := <-v.proposal
-		done := waitForShutdown(ctx, svc)
-		checkShutdown(t, done, false)
-		time.Sleep(100 * time.Millisecond)
-		require.NoError(t, rpc.Err())
-		close(v.release)
-		checkShutdown(t, done, true)
-		require.NoError(t, rpc.Err())
-		cancel()
-		require.NoError(t, <-result)
-		checkShutdown(t, rpc.Done(), true)
+	}
+
+	t.Run("not initialized", func(t *testing.T) {
+		v := &validator{}
+		require.Equal(t, true, v.hasRewardedDutyAt(otherSlot))
+	})
+
+	t.Run("other epoch", func(t *testing.T) {
+		v := &validator{duties: testDuties(attester)}
+		require.Equal(t, true, v.hasRewardedDutyAt(epochEnd+1))
+	})
+
+	t.Run("attestation", func(t *testing.T) {
+		v := &validator{duties: testDuties(attester)}
+		require.Equal(t, true, v.hasRewardedDutyAt(attesterSlot))
+	})
+
+	t.Run("block proposal", func(t *testing.T) {
+		v := &validator{duties: testDuties(attester)}
+		require.Equal(t, true, v.hasRewardedDutyAt(proposerSlot))
+	})
+
+	t.Run("no duty", func(t *testing.T) {
+		v := &validator{duties: testDuties(attester)}
+		require.Equal(t, false, v.hasRewardedDutyAt(otherSlot))
+	})
+
+	t.Run("sync committee", func(t *testing.T) {
+		v := &validator{duties: testDuties(syncMember)}
+		require.Equal(t, true, v.hasRewardedDutyAt(otherSlot))
+	})
+
+	t.Run("sync committee, last slot of the epoch", func(t *testing.T) {
+		// The current sync committee does not produce messages at the last slot of the epoch.
+		v := &validator{duties: testDuties(syncMember)}
+		require.Equal(t, false, v.hasRewardedDutyAt(epochEnd))
+	})
+
+	t.Run("next sync committee, last slot of the epoch", func(t *testing.T) {
+		v := &validator{duties: testDuties(attester)}
+		v.duties.NextEpochDuties[0].IsSyncCommittee = true
+		require.Equal(t, true, v.hasRewardedDutyAt(epochEnd))
 	})
 }
 
 func TestIsRewardedRole(t *testing.T) {
-	for _, role := range []iface.ValidatorRole{iface.RoleAttester, iface.RoleProposer, iface.RoleSyncCommittee} {
-		require.Equal(t, true, isRewardedRole(role))
+	tests := []struct {
+		name     string
+		role     iface.ValidatorRole
+		expected bool
+	}{
+		{name: "attester", role: iface.RoleAttester, expected: true},
+		{name: "proposer", role: iface.RoleProposer, expected: true},
+		{name: "sync committee", role: iface.RoleSyncCommittee, expected: true},
+		{name: "aggregator", role: iface.RoleAggregator, expected: false},
+		{name: "sync committee aggregator", role: iface.RoleSyncCommitteeAggregator, expected: false},
+		{name: "unknown", role: iface.RoleUnknown, expected: false},
 	}
-	for _, role := range []iface.ValidatorRole{iface.RoleUnknown, iface.RoleAggregator, iface.RoleSyncCommitteeAggregator} {
-		require.Equal(t, false, isRewardedRole(role))
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			require.Equal(t, tt.expected, isRewardedRole(tt.role))
+		})
+	}
+}
+
+func TestPerformRoles_MarksDutyAwareShutdownDone(t *testing.T) {
+	const slot = primitives.Slot(1)
+
+	tests := []struct {
+		waitedFor    bool
+		role         iface.ValidatorRole
+		blockingCall func(m *mocks) *gomock.Call
+		name         string
+	}{
+		{
+			name: "attester",
+			role: iface.RoleAttester,
+			blockingCall: func(m *mocks) *gomock.Call {
+				return m.validatorClient.EXPECT().GetAttestationData(gomock.Any(), gomock.Any())
+			},
+			waitedFor: true,
+		},
+		{
+			name: "sync committee",
+			role: iface.RoleSyncCommittee,
+			blockingCall: func(m *mocks) *gomock.Call {
+				return m.validatorClient.EXPECT().GetSyncMessageBlockRoot(gomock.Any(), gomock.Any())
+			},
+			waitedFor: true,
+		},
+		{
+			name: "sync committee aggregator",
+			role: iface.RoleSyncCommitteeAggregator,
+			blockingCall: func(m *mocks) *gomock.Call {
+				return m.validatorClient.EXPECT().GetSyncSubcommitteeIndex(gomock.Any(), gomock.Any())
+			},
+			waitedFor: false,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			v, m, validatorKey, finish := setup(t)
+			defer finish()
+			v.dutyAwareShutdown = newDutyAwareShutdownTracker()
+			pubKey := bytesutil.ToBytes2592(validatorKey.PublicKey().Marshal())
+			v.duties = &qrysmpb.DutiesResponse{CurrentEpochDuties: []*qrysmpb.DutiesResponse_Duty{{
+				PublicKey:      pubKey[:],
+				ValidatorIndex: 1,
+				Committee:      []primitives.ValidatorIndex{1},
+			}}}
+
+			// The duty blocks until released.
+			release := make(chan struct{})
+			tt.blockingCall(m).DoAndReturn(func(context.Context, any) (any, error) {
+				<-release
+				return nil, errors.New("stop")
+			}).Times(1)
+
+			var wg sync.WaitGroup
+			slotCtx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			_, span := trace.StartSpan(slotCtx, "test.performRoles")
+			performRoles(slotCtx, map[[fieldparams.MLDSA87PubkeyLength]byte][]iface.ValidatorRole{pubKey: {tt.role}}, v, slot, &wg, span, cancel)
+
+			done := v.dutyAwareShutdown.doneChan(slot)
+			if tt.waitedFor {
+				select {
+				case <-done:
+					t.Fatal("slot marked as done while a rewarded duty is in progress")
+				case <-time.After(100 * time.Millisecond):
+				}
+			} else {
+				select {
+				case <-done:
+				case <-time.After(time.Second):
+					t.Fatal("slot not marked as done while only a non rewarded duty is in progress")
+				}
+			}
+
+			close(release)
+			wg.Wait()
+			select {
+			case <-done:
+			case <-time.After(time.Second):
+				t.Fatal("slot not marked as done")
+			}
+
+			// Wait for the logging goroutine, which reads the beacon config, before the config is reset.
+			<-slotCtx.Done()
+		})
 	}
 }

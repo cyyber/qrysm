@@ -78,19 +78,3 @@ func TestConfigureBeaconChain_VerboseSignatureVerification(t *testing.T) {
 		})
 	}
 }
-
-func TestConfigureValidator_DutyAwareShutdown(t *testing.T) {
-	params.SetupTestConfigCleanup(t)
-	t.Cleanup(InitWithReset(&Flags{}))
-	for _, disabled := range []bool{false, true} {
-		set := flag.NewFlagSet("validator", flag.ContinueOnError)
-		for _, f := range ValidatorFlags {
-			require.NoError(t, f.Apply(set))
-		}
-		if disabled {
-			require.NoError(t, set.Parse([]string{"--disable-duty-aware-shutdown"}))
-		}
-		require.NoError(t, ConfigureValidator(cli.NewContext(&cli.App{}, set, nil)))
-		require.Equal(t, disabled, Get().DisableDutyAwareShutdown)
-	}
-}

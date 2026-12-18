@@ -142,60 +142,57 @@ func (c *ValidatorClient) Start() {
 	c.lock.Unlock()
 
 	go func() {
-		sigc := make(chan os.Signal, 2)
+		sigc := make(chan os.Signal, 1)
 		signal.Notify(sigc, syscall.SIGINT, syscall.SIGTERM)
 		defer signal.Stop(sigc)
-		c.handleSignals(sigc, c.waitForDutyAwareShutdown)
+		<-sigc
+
+		log.Info("Got interrupt, shutting down...")
+		c.shutdown(sigc)
+
+		for i := 10; i > 0; i-- {
+			<-sigc
+			if i > 1 {
+				log.WithField("times", i-1).Info("Already shutting down, interrupt more to panic.")
+			}
+		}
+		panic("Panic closing the validator client") // lint:nopanic -- This is just resurfacing the original panic.
 	}()
 
 	// Wait for stop channel to be closed.
 	<-stop
 }
 
-// Keep RPCs alive through the first interrupt. A second interrupt cancels
-// only the wait. Programmatic Close remains immediate.
-func (c *ValidatorClient) handleSignals(sigc <-chan os.Signal, waitForDuties func(context.Context)) {
-	select {
-	case <-c.stop:
+// shutdown closes the validator client. Unless disabled, it first waits for the moment in the slot
+// where a restart would not miss any rewarded duty. It returns early on another interrupt, which
+// closes the validator client immediately.
+func (c *ValidatorClient) shutdown(sigc <-chan os.Signal) {
+	if features.Get().DisableDutyAwareShutdown {
+		go c.Close()
 		return
-	case <-sigc:
 	}
-	log.Info("Got interrupt, shutting down...")
+
 	ctx, cancel := context.WithCancel(c.ctx)
-	defer cancel()
+
 	go func() {
-		if !features.Get().DisableDutyAwareShutdown {
-			waitForDuties(ctx)
-		}
+		c.waitForDutyAwareShutdown(ctx)
 		c.Close()
 	}()
 
-	select {
-	case <-c.stop:
-		return
-	case <-sigc:
-		log.Info("Got another interrupt, stopping immediately")
-		cancel()
-	}
-	for i := 10; i > 0; i-- {
-		select {
-		case <-c.stop:
-			return
-		case <-sigc:
-		}
-		if i > 1 {
-			log.WithField("times", i-1).Info("Already shutting down, interrupt more to panic.")
-		}
-	}
-	panic("Panic closing the validator client") // lint:nopanic -- This is just resurfacing the original panic.
+	<-sigc
+	log.Info("Got interrupt, shutting down immediately...")
+	cancel()
 }
 
+// waitForDutyAwareShutdown blocks until the validator client can be stopped and restarted
+// without missing any rewarded duty, or until the context is done.
 func (c *ValidatorClient) waitForDutyAwareShutdown(ctx context.Context) {
 	var vs *client.ValidatorService
 	if err := c.services.FetchService(&vs); err != nil {
-		log.WithError(err).Debug("No validator service, stopping immediately")
+		log.WithError(err).Debug("Could not fetch validator service, stopping immediately")
 		return
 	}
+
 	vs.WaitForDutyAwareShutdown(ctx)
 }
 

@@ -85,6 +85,7 @@ type validator struct {
 	dutiesLock                         sync.RWMutex
 	duties                             *qrysmpb.DutiesResponse
 	dutiesEpoch                        primitives.Epoch
+	dutyAwareShutdown                  *dutyAwareShutdownTracker
 	previousDutyDependentRoot          []byte
 	currentDutyDependentRoot           []byte
 	prevBalance                        map[[fieldparams.MLDSA87PubkeyLength]byte]uint64

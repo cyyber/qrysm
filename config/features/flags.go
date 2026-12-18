@@ -75,7 +75,7 @@ var (
 	}
 	disableDutyAwareShutdown = &cli.BoolFlag{
 		Name:  "disable-duty-aware-shutdown",
-		Usage: "Stop immediately on SIGINT or SIGTERM without waiting for validator duties to finish.",
+		Usage: "Stop the validator client immediately on SIGINT/SIGTERM, instead of waiting for the moment in the slot where a restart would not miss any rewarded duty.",
 	}
 	enableSlashingProtectionPruning = &cli.BoolFlag{
 		Name:  "enable-slashing-protection-history-pruning",

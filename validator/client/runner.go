@@ -32,7 +32,7 @@ var backOffPeriod = 10 * time.Second
 // 4 - Update assignments
 // 5 - Determine role at current slot
 // 6 - Perform assigned role, if any
-func run(ctx context.Context, v iface.Validator, shutdown *dutyAwareShutdown) error {
+func run(ctx context.Context, v iface.Validator) error {
 	cleanup := v.Done
 	defer cleanup()
 	runnerCtx, runnerCancel := context.WithCancel(ctx)
@@ -81,8 +81,13 @@ func run(ctx context.Context, v iface.Validator, shutdown *dutyAwareShutdown) er
 	// settings) is done. Starting it earlier risks replaying old ticks the
 	// first time the loop reads from v.NextSlot().
 	v.SetTicker()
-	tracker := shutdown.start(v.GenesisTime())
-	defer tracker.stop()
+
+	var dutyAwareShutdown *dutyAwareShutdownTracker
+	if val, ok := v.(*validator); ok {
+		dutyAwareShutdown = val.dutyAwareShutdown
+		dutyAwareShutdown.start(v.GenesisTime(), val.hasRewardedDutyAt)
+		defer dutyAwareShutdown.stop()
+	}
 
 	for {
 		ctx, span := trace.StartSpan(runnerCtx, "validator.processSlot")
@@ -118,7 +123,7 @@ func run(ctx context.Context, v iface.Validator, shutdown *dutyAwareShutdown) er
 					return err
 				}
 				handleAssignmentError(err, slot)
-				tracker.markDone(slot)
+				dutyAwareShutdown.markDone(slot)
 				cancel()
 				span.End()
 				continue
@@ -147,6 +152,8 @@ func run(ctx context.Context, v iface.Validator, shutdown *dutyAwareShutdown) er
 				}()
 			}
 
+			var wg sync.WaitGroup
+
 			allRoles, err := v.RolesAt(ctx, slot)
 			if err != nil {
 				if isConnectionError(err) {
@@ -155,17 +162,17 @@ func run(ctx context.Context, v iface.Validator, shutdown *dutyAwareShutdown) er
 					return err
 				}
 				log.WithError(err).Error("Could not get validator roles")
-				tracker.markDone(slot)
+				dutyAwareShutdown.markDone(slot)
 				cancel()
 				span.End()
 				continue
 			}
-			performRoles(slotCtx, allRoles, v, slot, span, cancel, tracker)
+			performRoles(slotCtx, allRoles, v, slot, &wg, span, cancel)
 		}
 	}
 }
 
-func runWithRecovery(ctx context.Context, v iface.Validator, waitForRecovery func(context.Context) error, shutdown *dutyAwareShutdown) {
+func runWithRecovery(ctx context.Context, v iface.Validator, waitForRecovery func(context.Context) error) {
 	if waitForRecovery == nil {
 		waitForRecovery = waitForRetry
 	}
@@ -174,7 +181,7 @@ func runWithRecovery(ctx context.Context, v iface.Validator, waitForRecovery fun
 			return
 		}
 		runnerCtx, cancel := context.WithCancel(ctx)
-		err := run(runnerCtx, v, shutdown)
+		err := run(runnerCtx, v)
 		cancel()
 		if ctx.Err() != nil {
 			return
@@ -273,20 +280,24 @@ func waitForRetry(ctx context.Context) error {
 	}
 }
 
-func performRoles(slotCtx context.Context, allRoles map[[field_params.MLDSA87PubkeyLength]byte][]iface.ValidatorRole, v iface.Validator, slot primitives.Slot, span *trace.Span, cancel context.CancelFunc, tracker *dutyTracker) {
-	var wg, rewarded sync.WaitGroup
+func performRoles(slotCtx context.Context, allRoles map[[field_params.MLDSA87PubkeyLength]byte][]iface.ValidatorRole, v iface.Validator, slot primitives.Slot, wg *sync.WaitGroup, span *trace.Span, cancel context.CancelFunc) {
+	// Tracks the duties earning rewards, to know when the validator client can be restarted without missing any of them.
+	var rewardedWg sync.WaitGroup
+
 	for pubKey, roles := range allRoles {
 		wg.Add(len(roles))
 		for _, role := range roles {
-			earnsReward := isRewardedRole(role)
-			if earnsReward {
-				rewarded.Add(1)
+			rewarded := isRewardedRole(role)
+			if rewarded {
+				rewardedWg.Add(1)
 			}
+
 			go func(role iface.ValidatorRole, pubKey [field_params.MLDSA87PubkeyLength]byte) {
 				defer wg.Done()
-				if earnsReward {
-					defer rewarded.Done()
+				if rewarded {
+					defer rewardedWg.Done()
 				}
+
 				switch role {
 				case iface.RoleAttester:
 					v.SubmitAttestation(slotCtx, slot, pubKey)
@@ -307,12 +318,15 @@ func performRoles(slotCtx context.Context, allRoles map[[field_params.MLDSA87Pub
 		}
 	}
 
-	// Aggregations and reporting must not hold up a restart.
-	go func() {
-		rewarded.Wait()
-		tracker.markDone(slot)
+	if val, ok := v.(*validator); ok {
+		go func() {
+			rewardedWg.Wait()
+			val.dutyAwareShutdown.markDone(slot)
+		}()
+	}
 
-		// Wait for all roles before reporting and closing the span.
+	// Wait for all processes to complete, then report span complete.
+	go func() {
 		wg.Wait()
 		defer cancel()
 		defer span.End()
@@ -332,6 +346,8 @@ func performRoles(slotCtx context.Context, allRoles map[[field_params.MLDSA87Pub
 	}()
 }
 
+// isRewardedRole returns true if performing the role earns rewards.
+// Aggregations and sync committee contributions do not.
 func isRewardedRole(role iface.ValidatorRole) bool {
 	return role == iface.RoleAttester || role == iface.RoleProposer || role == iface.RoleSyncCommittee
 }
