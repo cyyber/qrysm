@@ -10,6 +10,7 @@ import (
 	"github.com/golang/mock/gomock"
 	"github.com/pkg/errors"
 	logTest "github.com/sirupsen/logrus/hooks/test"
+	"github.com/theQRL/qrysm/async/event"
 	fieldparams "github.com/theQRL/qrysm/config/fieldparams"
 	"github.com/theQRL/qrysm/config/params"
 	"github.com/theQRL/qrysm/consensus-types/primitives"
@@ -180,6 +181,43 @@ func TestDutyAwareShutdownTrackerWait(t *testing.T) {
 		// The wait for the rewarded duties of the next slot is logged only once.
 		require.LogsContain(t, hook, "Too late in the slot to restart before the next one")
 		require.LogsDoNotContain(t, hook, "Waiting for the rewarded duties of the slot")
+	})
+
+	run("mainnet waits for the next slot's attestation", func(t *testing.T) {
+		params.SetupTestConfigCleanup(t)
+		params.OverrideBeaconConfig(params.MainnetConfig().Copy())
+		tracker := newDutyAwareShutdownTracker()
+		genesis := uint64(time.Now().Unix())
+		tracker.start(genesis, everySlot)
+		tracker.markDone(0)
+
+		// Stop two seconds before the slot boundary with no early block.
+		time.Sleep(58 * time.Second)
+		start := time.Now()
+		returned := waitAsync(t.Context(), tracker)
+		time.Sleep(2 * time.Second)
+		v := &validator{genesisTime: genesis, blockFeed: new(event.Feed)}
+		v.waitOneThirdOrValidBlock(t.Context(), 1)
+		time.Sleep(time.Second) // Sign and submit.
+		tracker.markDone(1)
+		require.Equal(t, 23*time.Second, receive(t, returned).Sub(start))
+	})
+
+	run("timeout follows the configured slot length", func(t *testing.T) {
+		params.SetupTestConfigCleanup(t)
+		checkTimeout := func(secondsPerSlot uint64, want time.Duration) {
+			t.Helper()
+			cfg := params.BeaconConfig().Copy()
+			cfg.SecondsPerSlot = secondsPerSlot
+			params.OverrideBeaconConfig(cfg)
+			tracker := newDutyAwareShutdownTracker()
+			start := time.Now()
+			tracker.start(uint64(start.Unix()), everySlot)
+			tracker.wait(t.Context())
+			require.Equal(t, want, time.Since(start))
+		}
+		checkTimeout(60, 25*time.Second)
+		checkTimeout(5, 8*time.Second)
 	})
 
 	run("current slot without rewarded duty", func(t *testing.T) {

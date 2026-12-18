@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/sirupsen/logrus"
+	"github.com/theQRL/qrysm/config/params"
 	"github.com/theQRL/qrysm/consensus-types/primitives"
 	"github.com/theQRL/qrysm/time/slots"
 )
@@ -17,8 +18,7 @@ const (
 	// is left before the start of the next slot.
 	dutyAwareShutdownRestartBudget = 3 * time.Second
 
-	// dutyAwareShutdownMaxWait is the maximum time to wait for a shutdown window.
-	// It is lower than the 10 seconds Docker waits by default before killing a stopping container.
+	// Short slots keep the upstream limit, leaving 2s for cleanup under Docker's 10s default.
 	dutyAwareShutdownMaxWait = 8 * time.Second
 
 	msgNoDutyInProgress    = "No duty in progress, shutting down immediately"
@@ -43,10 +43,16 @@ type dutyAwareShutdownTracker struct {
 }
 
 func newDutyAwareShutdownTracker() *dutyAwareShutdownTracker {
+	maxWait := dutyAwareShutdownMaxWait
+	if params.BeaconConfig().SecondsPerSlot == params.MainnetConfig().SecondsPerSlot {
+		// On mainnet, allow up to 3s to reach the next slot, 20s for a valid
+		// block and 2s to sign and submit. Give the container at least 30s to stop.
+		maxWait = dutyAwareShutdownRestartBudget + slots.DivideSlotBy(3) + 2*time.Second
+	}
 	return &dutyAwareShutdownTracker{
 		done:          make(map[primitives.Slot]chan struct{}),
 		restartBudget: dutyAwareShutdownRestartBudget,
-		maxWait:       dutyAwareShutdownMaxWait,
+		maxWait:       maxWait,
 	}
 }
 
