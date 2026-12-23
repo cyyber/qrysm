@@ -3,20 +3,24 @@ package blockchain
 import (
 	"context"
 	"errors"
+	"math/big"
 	"testing"
 	"testing/synctest"
 	"time"
 
+	"github.com/theQRL/go-qrl/common"
 	"github.com/theQRL/qrysm/beacon-chain/core/feed"
 	statefeed "github.com/theQRL/qrysm/beacon-chain/core/feed/state"
 	"github.com/theQRL/qrysm/beacon-chain/execution"
 	mockExecution "github.com/theQRL/qrysm/beacon-chain/execution/testing"
+	executiontypes "github.com/theQRL/qrysm/beacon-chain/execution/types"
 	"github.com/theQRL/qrysm/beacon-chain/forkchoice"
 	forktypes "github.com/theQRL/qrysm/beacon-chain/forkchoice/types"
 	"github.com/theQRL/qrysm/beacon-chain/verification"
 	"github.com/theQRL/qrysm/config/features"
 	"github.com/theQRL/qrysm/config/params"
 	"github.com/theQRL/qrysm/consensus-types/blocks"
+	"github.com/theQRL/qrysm/consensus-types/interfaces"
 	payloadattribute "github.com/theQRL/qrysm/consensus-types/payload-attribute"
 	"github.com/theQRL/qrysm/consensus-types/primitives"
 	"github.com/theQRL/qrysm/encoding/bytesutil"
@@ -36,6 +40,176 @@ func (e *checkpointRecordingEngine) ForkchoiceUpdated(ctx context.Context, fcs *
 		head: bytesutil.ToBytes64(fcs.HeadBlockHash), safe: bytesutil.ToBytes64(fcs.SafeBlockHash), finalized: bytesutil.ToBytes64(fcs.FinalizedBlockHash),
 	})
 	return e.EngineClient.ForkchoiceUpdated(ctx, fcs, attr)
+}
+
+type replayEngine struct {
+	*checkpointRecordingEngine
+	canonical map[uint64]*executiontypes.HeaderInfo
+	tip       uint64
+	onLookup  func()
+	lookupErr error
+	payloads  int
+}
+
+func (e *replayEngine) HeaderByNumber(_ context.Context, n *big.Int) (*executiontypes.HeaderInfo, error) {
+	if n == nil {
+		return e.canonical[e.tip], nil
+	}
+	if e.onLookup != nil {
+		e.onLookup()
+	}
+	return e.canonical[n.Uint64()], e.lookupErr
+}
+
+func (e *replayEngine) NewPayload(ctx context.Context, p interfaces.ExecutionData, hashes []common.Hash, root *common.Hash) ([]byte, error) {
+	e.payloads++
+	return e.EngineClient.NewPayload(ctx, p, hashes, root)
+}
+
+func testRestartReplay(t *testing.T, run func(*testing.T, *batchExecutionFixture, *replayEngine)) {
+	t.Helper()
+	f := newBatchExecutionFixture(t, 6)
+	f.s.syncComplete = make(chan struct{})
+	f.engine.ErrNewPayload = nil
+	f.engine.ErrForkchoiceUpdated = nil
+	engine := &replayEngine{
+		checkpointRecordingEngine: &checkpointRecordingEngine{EngineClient: f.engine},
+		canonical:                 make(map[uint64]*executiontypes.HeaderInfo),
+		tip:                       5,
+	}
+	for _, b := range f.blks[:5] {
+		p, err := b.Block().Body().Execution()
+		require.NoError(t, err)
+		engine.canonical[p.BlockNumber()] = &executiontypes.HeaderInfo{
+			Number: new(big.Int).SetUint64(p.BlockNumber()),
+			Hash:   bytesutil.ToBytes64(p.BlockHash()),
+		}
+	}
+	f.s.cfg.ExecutionEngineCaller = engine
+	// Wait for the asynchronous next-slot cache workers before the fixture
+	// restores the shared skip-slot cache.
+	synctest.Test(t, func(t *testing.T) {
+		t.Cleanup(synctest.Wait)
+		driftGenesisTime(f.s, 6, 0)
+		run(t, f, engine)
+	})
+}
+
+func TestReceiveBlock_RestartReplayPreservesExecutionHead(t *testing.T) {
+	testRestartReplay(t, func(t *testing.T, f *batchExecutionFixture, engine *replayEngine) {
+		// The beacon node resumes at block 2 while execution has already reached 5.
+		// Importing 3 and 4 must advance the beacon head without rewinding execution.
+		for _, b := range f.blks[2:4] {
+			require.NoError(t, f.s.ReceiveBlock(f.ctx, b, b.Root()))
+			persisted, err := f.s.cfg.BeaconDB.HeadBlockRoot()
+			require.NoError(t, err)
+			require.Equal(t, b.Root(), persisted)
+			require.Equal(t, true, f.s.lastForkchoiceUpdate == nil)
+			require.Equal(t, 0, len(engine.checkpoints), "replay requested an older canonical execution head")
+		}
+		// Reconcile at the execution tip, then continue normal forward sync.
+		for i, b := range f.blks[4:] {
+			require.NoError(t, f.s.ReceiveBlock(f.ctx, b, b.Root()))
+			require.Equal(t, b.Root(), f.s.CachedHeadRoot())
+			require.Equal(t, i+1, len(engine.checkpoints))
+			p, err := b.Block().Body().Execution()
+			require.NoError(t, err)
+			require.Equal(t, bytesutil.ToBytes64(p.BlockHash()), engine.checkpoints[i].head)
+		}
+		require.Equal(t, 4, engine.payloads)
+		close(f.s.syncComplete)
+		f.s.reconcileDeferredForkchoice()
+		require.Equal(t, 2, len(engine.checkpoints), "caught-up head already acknowledged")
+	})
+}
+
+func TestReceiveBlock_RestartReplayRequiresCanonicalAncestor(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		setup func(*batchExecutionFixture, *replayEngine)
+	}{
+		{"regular sync", func(f *batchExecutionFixture, _ *replayEngine) { close(f.s.syncComplete) }},
+		{"execution behind", func(_ *batchExecutionFixture, e *replayEngine) { e.tip = 2 }},
+		{"missing tip", func(_ *batchExecutionFixture, e *replayEngine) { delete(e.canonical, e.tip) }},
+		{"missing header", func(_ *batchExecutionFixture, e *replayEngine) { delete(e.canonical, 3) }},
+		{"header RPC failure", func(_ *batchExecutionFixture, e *replayEngine) { e.lookupErr = context.DeadlineExceeded }},
+		{"inconsistent tip", func(_ *batchExecutionFixture, e *replayEngine) { e.canonical[e.tip].Hash = e.canonical[3].Hash }},
+		{"different hash", func(_ *batchExecutionFixture, e *replayEngine) { e.canonical[3].Hash[63] ^= 1 }},
+		{"wrong height", func(_ *batchExecutionFixture, e *replayEngine) { e.canonical[3].Number.SetUint64(4) }},
+		{"tip changed at same height", func(_ *batchExecutionFixture, e *replayEngine) {
+			e.onLookup = func() {
+				tip := e.canonical[e.tip].Copy()
+				tip.Hash[63] ^= 1
+				e.canonical[e.tip] = tip
+			}
+		}},
+		{"payload building", func(f *batchExecutionFixture, _ *replayEngine) {
+			f.s.cfg.ProposerSlotIndexCache.SetProposerAndPayloadIDs(f.s.CurrentSlot()+1, 0, [8]byte{}, [32]byte{})
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			testRestartReplay(t, func(t *testing.T, f *batchExecutionFixture, engine *replayEngine) {
+				tc.setup(f, engine)
+				b := f.blks[2]
+				require.NoError(t, f.s.ReceiveBlock(f.ctx, b, b.Root()))
+				require.Equal(t, 1, len(engine.checkpoints))
+				p, err := b.Block().Body().Execution()
+				require.NoError(t, err)
+				require.Equal(t, bytesutil.ToBytes64(p.BlockHash()), engine.checkpoints[0].head)
+			})
+		})
+	}
+}
+
+func TestReceiveBlock_RestartReplayHandoff(t *testing.T) {
+	testRestartReplay(t, func(t *testing.T, f *batchExecutionFixture, engine *replayEngine) {
+		f.engine.ErrNewPayload = execution.ErrAcceptedSyncingPayloadStatus
+		store := &executionSafeHashStore{ForkChoicer: f.s.cfg.ForkChoiceStore}
+		f.s.cfg.ForkChoiceStore = store
+		b := f.blks[2]
+		require.NoError(t, f.s.ReceiveBlock(f.ctx, b, b.Root()))
+		optimistic, err := f.s.IsOptimistic(f.ctx)
+		require.NoError(t, err)
+		require.Equal(t, true, optimistic, "an omitted update must not validate the head")
+
+		// The safe hash can change without a new head. Flush the latest checkpoints
+		// at handoff and retry a lost response through the regular head update.
+		store.Lock()
+		store.safeHash = engine.canonical[2].Hash
+		store.Unlock()
+		f.s.UpdateHead(f.ctx, 4)
+		require.Equal(t, 0, len(engine.checkpoints))
+		close(f.s.syncComplete)
+		f.engine.ErrForkchoiceUpdated = errors.New("response lost")
+		f.s.reconcileDeferredForkchoice()
+		require.Equal(t, 1, len(engine.checkpoints))
+		require.Equal(t, true, f.s.lastForkchoiceUpdate == nil)
+		require.Equal(t, store.safeHash, engine.checkpoints[0].safe)
+		require.Equal(t, [64]byte(engine.canonical[3].Hash), engine.checkpoints[0].head)
+		f.engine.ErrForkchoiceUpdated = nil
+		f.s.UpdateHead(f.ctx, 4)
+		f.s.UpdateHead(f.ctx, 4)
+		require.Equal(t, 2, len(engine.checkpoints))
+		require.Equal(t, engine.checkpoints[0], engine.checkpoints[1])
+		optimistic, err = f.s.IsOptimistic(f.ctx)
+		require.NoError(t, err)
+		require.Equal(t, false, optimistic)
+	})
+}
+
+func TestReceiveBlock_RestartReplayReorg(t *testing.T) {
+	testRestartReplay(t, func(t *testing.T, f *batchExecutionFixture, engine *replayEngine) {
+		b := f.blks[2]
+		require.NoError(t, f.s.ReceiveBlock(f.ctx, b, b.Root()))
+		require.Equal(t, 0, len(engine.checkpoints))
+		alternate, _ := emptyBranchBlock(t, f, f.states[1], 4, 'd')
+		driftGenesisTime(f.s, int64(params.BeaconConfig().SlotsPerEpoch)+1, 0)
+		voteForRoot(t, f, alternate.Root(), 1)
+		require.NoError(t, f.s.ReceiveBlock(f.ctx, alternate, alternate.Root()))
+		require.Equal(t, alternate.Root(), f.s.CachedHeadRoot())
+		require.Equal(t, 1, len(engine.checkpoints))
+		require.Equal(t, [64]byte(engine.canonical[4].Hash), engine.checkpoints[0].head)
+	})
 }
 
 type interruptedValidForkchoiceEngine struct {

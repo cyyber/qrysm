@@ -221,6 +221,7 @@ func (s *Service) notifyForkchoiceUpdate(ctx context.Context, arg *notifyForkcho
 		}).Error("Received nil payload ID on VALID engine response")
 	}
 	s.lastForkchoiceUpdate = &update
+	s.deferredForkchoiceUpdate = false
 	return payloadID, nil
 }
 
