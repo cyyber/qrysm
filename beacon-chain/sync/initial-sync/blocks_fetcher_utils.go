@@ -26,6 +26,21 @@ type forkData struct {
 	blks []blocks.ROBlock
 }
 
+// batchRequests splits a range of slots into requests of a single batch each. Peers limit the number
+// of blocks that they serve per period, and refuse a request that exceeds what is left of it.
+func (f *blocksFetcher) batchRequests(start primitives.Slot, count, step uint64) []*p2ppb.BeaconBlocksByRangeRequest {
+	batchSize := max(f.blocksPerPeriod, 1)
+	reqs := make([]*p2ppb.BeaconBlocksByRangeRequest, 0, count/batchSize+1)
+	for i := uint64(0); i < count; i += batchSize {
+		reqs = append(reqs, &p2ppb.BeaconBlocksByRangeRequest{
+			StartSlot: start.Add(i * step),
+			Count:     min(batchSize, count-i),
+			Step:      step,
+		})
+	}
+	return reqs
+}
+
 // nonSkippedSlotAfter checks slots after the given one in an attempt to find a non-empty future slot.
 // For efficiency only one random slot is checked per epoch, so returned slot might not be the first
 // non-skipped slot. This shouldn't be a problem, as in case of adversary peer, we might get incorrect
@@ -66,16 +81,11 @@ func (f *blocksFetcher) nonSkippedSlotAfterWithPeersTarget(
 	pidInd := 0
 
 	fetch := func(pid peer.ID, start primitives.Slot, count, step uint64) (primitives.Slot, error) {
-		req := &p2ppb.BeaconBlocksByRangeRequest{
-			StartSlot: start,
-			Count:     count,
-			Step:      step,
-		}
-		blocks, err := f.requestBlocks(ctx, req, pid)
-		if err != nil {
-			return 0, err
-		}
-		if len(blocks) > 0 {
+		for _, req := range f.batchRequests(start, count, step) {
+			blocks, err := f.requestBlocks(ctx, req, pid)
+			if err != nil {
+				return 0, err
+			}
 			for _, block := range blocks {
 				if block.Block().Slot() > slot {
 					return block.Block().Slot(), nil
@@ -85,10 +95,16 @@ func (f *blocksFetcher) nonSkippedSlotAfterWithPeersTarget(
 		return 0, nil
 	}
 
+	// The peers have no blocks after the target epoch.
+	upperBoundSlot, err := slots.EpochStart(targetEpoch + 1)
+	if err != nil {
+		return 0, err
+	}
+
 	// Start by checking several epochs fully, w/o resorting to random sampling.
 	start := slot + 1
 	end := start + nonSkippedSlotsFullSearchEpochs*slotsPerEpoch
-	for ind := start; ind < end; ind += slotsPerEpoch {
+	for ind := start; ind < min(end, upperBoundSlot); ind += slotsPerEpoch {
 		nextSlot, err := fetch(peers[pidInd%len(peers)], ind, uint64(slotsPerEpoch), 1)
 		if err != nil {
 			return 0, err
@@ -98,6 +114,9 @@ func (f *blocksFetcher) nonSkippedSlotAfterWithPeersTarget(
 		}
 		pidInd++
 	}
+	if end >= upperBoundSlot {
+		return 0, errSlotIsTooHigh
+	}
 
 	// Quickly find the close enough epoch where a non-empty slot definitely exists.
 	// Only single random slot per epoch is checked - allowing to move forward relatively quickly.
@@ -106,10 +125,6 @@ func (f *blocksFetcher) nonSkippedSlotAfterWithPeersTarget(
 	// The downside is that this method will be less effective during periods without
 	// finality.
 	slot += nonSkippedSlotsFullSearchEpochs * slotsPerEpoch
-	upperBoundSlot, err := slots.EpochStart(targetEpoch + 1)
-	if err != nil {
-		return 0, err
-	}
 	for ind := slot + 1; ind < upperBoundSlot; ind += slotsPerEpoch {
 		nextSlot, err := fetch(peers[pidInd%len(peers)], ind, uint64(slotsPerEpoch), 1)
 		if err != nil {
@@ -231,14 +246,17 @@ func (f *blocksFetcher) findForkWithPeer(ctx context.Context, pid peer.ID, slot 
 	}
 
 	// Request blocks starting from the first non-empty slot.
-	req := &p2ppb.BeaconBlocksByRangeRequest{
-		StartSlot: nonSkippedSlot,
-		Count:     reqCount,
-		Step:      1,
-	}
-	blocks, err := f.requestBlocks(ctx, req, pid)
-	if err != nil {
-		return nil, fmt.Errorf("cannot fetch blocks: %w", err)
+	blocks := make([]interfaces.ReadOnlySignedBeaconBlock, 0, reqCount)
+	for _, req := range f.batchRequests(nonSkippedSlot, reqCount, 1) {
+		batch, err := f.requestBlocks(ctx, req, pid)
+		if err != nil {
+			if len(blocks) == 0 {
+				return nil, fmt.Errorf("cannot fetch blocks: %w", err)
+			}
+			// The blocks received so far may already contain the alternative ones.
+			break
+		}
+		blocks = append(blocks, batch...)
 	}
 	if len(blocks) == 0 {
 		return nil, errNoAlternateBlocks
