@@ -304,7 +304,7 @@ func (v *validator) waitOneThirdOrValidBlock(ctx context.Context, slot primitive
 		case <-ctx.Done():
 			tracing.AnnotateError(span, ctx.Err())
 			return
-		case <-sub.Err():
+		case _ = <-sub.Err():
 			log.Error("Subscriber closed, exiting goroutine")
 			return
 		case <-t.C:

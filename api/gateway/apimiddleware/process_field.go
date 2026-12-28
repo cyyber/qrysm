@@ -22,7 +22,7 @@ func processField(s any, processors []fieldProcessor) error {
 		return errors.New("cannot process fields of a nil container")
 	}
 	kind := reflect.TypeOf(s).Kind()
-	if kind != reflect.Ptr && kind != reflect.Slice && kind != reflect.Array {
+	if kind != reflect.Pointer && kind != reflect.Slice && kind != reflect.Array {
 		return fmt.Errorf("processing fields of kind '%v' is unsupported", kind)
 	}
 
@@ -45,7 +45,7 @@ func processField(s any, processors []fieldProcessor) error {
 			kind := sliceElem.Kind()
 			// Recursively process slices to struct pointers.
 			switch {
-			case kind == reflect.Ptr && sliceElem.Elem().Kind() == reflect.Struct:
+			case kind == reflect.Pointer && sliceElem.Elem().Kind() == reflect.Struct:
 				for j := 0; j < v.Field(i).Len(); j++ {
 					if err := processField(v.Field(i).Index(j).Interface(), processors); err != nil {
 						return errors.Wrapf(err, "could not process field '%s'", t.Field(i).Name)
@@ -66,7 +66,7 @@ func processField(s any, processors []fieldProcessor) error {
 				}
 			}
 		// Recursively process struct pointers.
-		case reflect.Ptr:
+		case reflect.Pointer:
 			if v.Field(i).Elem().Kind() == reflect.Struct {
 				if err := processField(v.Field(i).Interface(), processors); err != nil {
 					return errors.Wrapf(err, "could not process field '%s'", t.Field(i).Name)

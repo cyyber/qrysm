@@ -183,7 +183,7 @@ func isNil(obj any) bool {
 	}
 	value := reflect.ValueOf(obj)
 	switch value.Kind() {
-	case reflect.Chan, reflect.Func, reflect.Interface, reflect.Map, reflect.Ptr, reflect.Slice, reflect.UnsafePointer:
+	case reflect.Chan, reflect.Func, reflect.Interface, reflect.Map, reflect.Pointer, reflect.Slice, reflect.UnsafePointer:
 		return value.IsNil()
 	}
 	return false
@@ -298,7 +298,7 @@ func notEmpty(loggerFn assertionLoggerFn, obj any, ignoreFieldsWithoutTags bool,
 		fields := append(fields, fieldName)
 
 		switch k := v.Field(i).Kind(); k {
-		case reflect.Ptr:
+		case reflect.Pointer:
 			notEmpty(loggerFn, v.Field(i), ignoreFieldsWithoutTags, fields, stackSize+1, msg...)
 		case reflect.Slice:
 			f := v.Field(i)

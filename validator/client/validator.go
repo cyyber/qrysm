@@ -224,7 +224,7 @@ func recheckValidatingKeysBucket(ctx context.Context, valDB vdb.Database, km key
 			}
 		case <-ctx.Done():
 			return
-		case <-sub.Err():
+		case _ = <-sub.Err():
 			log.Error("Subscriber closed, exiting goroutine")
 			return
 		}

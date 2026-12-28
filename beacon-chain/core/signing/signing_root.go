@@ -102,7 +102,7 @@ func ComputeDomainAndSign(st state.ReadOnlyBeaconState, epoch primitives.Epoch, 
 func ComputeSigningRoot(object htr.HashRoot, domain []byte) ([64]byte, error) {
 	// An interface containing a typed nil pointer is not itself nil.
 	v := reflect.ValueOf(object)
-	if !v.IsValid() || (v.Kind() == reflect.Ptr && v.IsNil()) {
+	if !v.IsValid() || (v.Kind() == reflect.Pointer && v.IsNil()) {
 		return [64]byte{}, errors.New("nil signing object")
 	}
 	return SigningData(object.HashTreeRoot, domain)

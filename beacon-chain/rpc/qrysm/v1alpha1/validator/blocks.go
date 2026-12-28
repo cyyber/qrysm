@@ -76,7 +76,7 @@ func (vs *Server) StreamBlocksAltair(req *qrysmpb.StreamBlocksRequest, stream qr
 			}
 		case err := <-sendErr:
 			return err
-		case <-blockSub.Err():
+		case _ = <-blockSub.Err():
 			return status.Error(codes.Aborted, "Subscriber closed, exiting goroutine")
 		case <-vs.Ctx.Done():
 			return status.Error(codes.Canceled, "Context canceled")

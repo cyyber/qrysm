@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
-	slices0 "slices"
+	"slices"
 	"time"
 
 	"github.com/pkg/errors"
@@ -28,7 +28,6 @@ import (
 	"github.com/theQRL/qrysm/proto/qrysm/v1alpha1/attestation"
 	qrysmTime "github.com/theQRL/qrysm/time"
 	"github.com/theQRL/qrysm/time/slots"
-	"golang.org/x/exp/slices"
 	"golang.org/x/sync/errgroup"
 )
 
@@ -127,7 +126,7 @@ func (s *Service) ComputeValidatorPerformance(
 		}
 	}
 	// Depending on the indices and public keys given, results might not be sorted.
-	slices0.Sort(validatorIndices)
+	slices.Sort(validatorIndices)
 
 	currentEpoch := coreTime.CurrentEpoch(headState)
 	responseCap = len(validatorIndices)

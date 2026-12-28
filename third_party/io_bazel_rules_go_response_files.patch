@@ -1,0 +1,34 @@
+diff --git a/go/tools/builders/cgo2.go b/go/tools/builders/cgo2.go
+--- a/go/tools/builders/cgo2.go
++++ b/go/tools/builders/cgo2.go
+@@ -121,1 +121,1 @@
+-		if _, err := ldflagsFile.WriteString(combinedLdFlagsStr); err != nil {
++		if _, err := ldflagsFile.WriteString(encodeResponseArg(combinedLdFlagsStr)); err != nil {
+diff --git a/go/tools/builders/env.go b/go/tools/builders/env.go
+--- a/go/tools/builders/env.go
++++ b/go/tools/builders/env.go
+@@ -21,1 +21,2 @@
+-	"fmt"
++	"fmt"
++	"go/version"
+@@ -520,1 +521,12 @@
+-// passLongArgsInResponseFiles modifies cmd such that, for
++// encodeResponseArg keeps cgo's -ldflags value and each compiler and linker
++// argument intact. Go 1.27 splits response files at unquoted whitespace.
++func encodeResponseArg(arg string) string {
++	if version.Compare(runtime.Version(), "go1.27") >= 0 {
++		return "'" + strings.ReplaceAll(arg, "'", "'\\''") + "'"
++	}
++	// Older Go tools read one escaped argument per line.
++	arg = strings.ReplaceAll(arg, "\\", "\\\\")
++	return strings.ReplaceAll(arg, "\n", "\\n")
++}
++
++// passLongArgsInResponseFiles modifies cmd such that, for
+@@ -546,5 +558,1 @@
+-		// Slashes need to be doubled for escaping
+-		escaped_arg := strings.ReplaceAll(arg, "\\", "\\\\")
+-		// Newlines too, so that they don't get split when read
+-		escaped_arg = strings.ReplaceAll(escaped_arg, "\n", "\\n")
+-		fmt.Fprintf(&buf, "%s\n", escaped_arg)
++		fmt.Fprintln(&buf, encodeResponseArg(arg))

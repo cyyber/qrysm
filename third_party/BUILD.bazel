@@ -10,6 +10,7 @@ exports_files([
     "com_github_theqrl_go_qrl_secp256k1.patch",
     "distroless-debian_archive-bzlmod-alias.patch",
     "io_bazel_rules_go_bzlmod_facts.patch",
+    "io_bazel_rules_go_response_files.patch",
     "io_bazel_rules_go_test.patch",
     "rules_oci-multiarch-pull.patch",
     "rules_oci-tar-no-xattrs.patch",

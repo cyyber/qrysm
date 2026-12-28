@@ -425,16 +425,16 @@ func TestSignatureBatch_RemoveDuplicates(t *testing.T) {
 				allPubs := append(pubs, pubs...)
 				allMsgs := append(messages, messages...)
 				return &SignatureBatch{
-						Signatures:   allSigs,
-						PublicKeys:   allPubs,
-						Messages:     allMsgs,
-						Descriptions: createDescriptions(len(allMsgs)),
-					}, &SignatureBatch{
-						Signatures:   signatures,
-						PublicKeys:   pubs,
-						Messages:     messages,
-						Descriptions: createDescriptions(len(allMsgs)),
-					}
+					Signatures:   allSigs,
+					PublicKeys:   allPubs,
+					Messages:     allMsgs,
+					Descriptions: createDescriptions(len(allMsgs)),
+				}, &SignatureBatch{
+					Signatures:   signatures,
+					PublicKeys:   pubs,
+					Messages:     messages,
+					Descriptions: createDescriptions(len(allMsgs)),
+				}
 			},
 			want: 20,
 		},
@@ -474,16 +474,16 @@ func TestSignatureBatch_RemoveDuplicates(t *testing.T) {
 				allPubs := append(pubs, pubs...)
 				allMsgs := append(messages, messages...)
 				return &SignatureBatch{
-						Signatures:   allSigs,
-						PublicKeys:   allPubs,
-						Messages:     allMsgs,
-						Descriptions: createDescriptions(len(allMsgs)),
-					}, &SignatureBatch{
-						Signatures:   signatures,
-						PublicKeys:   pubs,
-						Messages:     messages,
-						Descriptions: createDescriptions(len(allMsgs)),
-					}
+					Signatures:   allSigs,
+					PublicKeys:   allPubs,
+					Messages:     allMsgs,
+					Descriptions: createDescriptions(len(allMsgs)),
+				}, &SignatureBatch{
+					Signatures:   signatures,
+					PublicKeys:   pubs,
+					Messages:     messages,
+					Descriptions: createDescriptions(len(allMsgs)),
+				}
 			},
 			want: 30,
 		},
@@ -520,16 +520,16 @@ func TestSignatureBatch_RemoveDuplicates(t *testing.T) {
 					pubs = append(pubs, []PublicKey{k.PublicKey()})
 				}
 				return &SignatureBatch{
-						Signatures:   signatures,
-						PublicKeys:   pubs,
-						Messages:     messages,
-						Descriptions: createDescriptions(len(messages)),
-					}, &SignatureBatch{
-						Signatures:   signatures,
-						PublicKeys:   pubs,
-						Messages:     messages,
-						Descriptions: createDescriptions(len(messages)),
-					}
+					Signatures:   signatures,
+					PublicKeys:   pubs,
+					Messages:     messages,
+					Descriptions: createDescriptions(len(messages)),
+				}, &SignatureBatch{
+					Signatures:   signatures,
+					PublicKeys:   pubs,
+					Messages:     messages,
+					Descriptions: createDescriptions(len(messages)),
+				}
 			},
 			want: 0,
 		},
@@ -577,16 +577,16 @@ func TestSignatureBatch_RemoveDuplicates(t *testing.T) {
 				// Zero out to expected result
 				signatures[10] = [][]byte{make([]byte, 4627)}
 				return &SignatureBatch{
-						Signatures:   allSigs,
-						PublicKeys:   allPubs,
-						Messages:     allMsgs,
-						Descriptions: createDescriptions(len(allMsgs)),
-					}, &SignatureBatch{
-						Signatures:   signatures,
-						PublicKeys:   pubs,
-						Messages:     messages,
-						Descriptions: createDescriptions(len(allMsgs)),
-					}
+					Signatures:   allSigs,
+					PublicKeys:   allPubs,
+					Messages:     allMsgs,
+					Descriptions: createDescriptions(len(allMsgs)),
+				}, &SignatureBatch{
+					Signatures:   signatures,
+					PublicKeys:   pubs,
+					Messages:     messages,
+					Descriptions: createDescriptions(len(allMsgs)),
+				}
 			},
 			want: 29,
 		},
@@ -654,16 +654,16 @@ func TestSignatureBatch_RemoveDuplicates(t *testing.T) {
 				messages[29] = [64]byte{'j', 'u', 'n', 'k'}
 
 				return &SignatureBatch{
-						Signatures:   allSigs,
-						PublicKeys:   allPubs,
-						Messages:     allMsgs,
-						Descriptions: createDescriptions(len(allMsgs)),
-					}, &SignatureBatch{
-						Signatures:   signatures,
-						PublicKeys:   pubs,
-						Messages:     messages,
-						Descriptions: createDescriptions(len(messages)),
-					}
+					Signatures:   allSigs,
+					PublicKeys:   allPubs,
+					Messages:     allMsgs,
+					Descriptions: createDescriptions(len(allMsgs)),
+				}, &SignatureBatch{
+					Signatures:   signatures,
+					PublicKeys:   pubs,
+					Messages:     messages,
+					Descriptions: createDescriptions(len(messages)),
+				}
 			},
 			want: 27,
 		},

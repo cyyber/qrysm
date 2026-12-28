@@ -156,7 +156,7 @@ func (msn *MockStateNotifier) StateFeed() *event.Feed {
 						msn.recvLock.Lock()
 						msn.recv = append(msn.recv, evt)
 						msn.recvLock.Unlock()
-					case <-sub.Err():
+					case _ = <-sub.Err():
 						sub.Unsubscribe()
 						return
 					}

@@ -28,6 +28,7 @@ archive_override(
     patch_args = ["-p1"],
     patches = [
         "//third_party:io_bazel_rules_go_bzlmod_facts.patch",
+        "//third_party:io_bazel_rules_go_response_files.patch",
         "//third_party:io_bazel_rules_go_test.patch",
     ],
     sha256 = "a729c8ed2447c90fe140077689079ca0acfb7580ec41637f312d650ce9d93d96",

@@ -3,6 +3,7 @@ package validator
 import (
 	"bytes"
 	"context"
+	"slices"
 
 	"github.com/pkg/errors"
 	"github.com/theQRL/go-bitfield"
@@ -15,7 +16,6 @@ import (
 	"github.com/theQRL/qrysm/proto/qrysm/v1alpha1/attestation"
 	synccontribution "github.com/theQRL/qrysm/proto/qrysm/v1alpha1/attestation/aggregation/sync_contribution"
 	"go.opencensus.io/trace"
-	"golang.org/x/exp/slices"
 )
 
 func (vs *Server) setSyncAggregate(ctx context.Context, blk interfaces.SignedBeaconBlock, headState state.BeaconState) {

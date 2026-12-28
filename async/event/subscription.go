@@ -85,7 +85,7 @@ func (s *funcSub) Unsubscribe() {
 	close(s.unsub)
 	s.mu.Unlock()
 	// Wait for producer shutdown.
-	<-s.err
+	_ = <-s.err
 }
 
 // Err exposes error channel.
@@ -128,7 +128,7 @@ type resubscribeSub struct {
 func (s *resubscribeSub) Unsubscribe() {
 	s.unsubOnce.Do(func() {
 		s.unsub <- struct{}{}
-		<-s.err
+		_ = <-s.err
 	})
 }
 
