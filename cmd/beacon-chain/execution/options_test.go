@@ -4,6 +4,7 @@ import (
 	"flag"
 	"fmt"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/theQRL/qrysm/cmd/beacon-chain/flags"
@@ -110,4 +111,29 @@ func TestExecutionChainPreregistration_EmptyWeb3Provider(t *testing.T) {
 	ctx := cli.NewContext(&app, set, nil)
 	_, err := parseExecutionChainEndpoint(ctx)
 	assert.ErrorContains(t, "you need to specify", err)
+}
+
+func TestExecutionTransportFlags(t *testing.T) {
+	if !strings.HasSuffix(flags.ExecutionEngineEndpoint.Value, "gqrl.ipc") {
+		t.Fatalf("expected the gqrl IPC path by default, got %q", flags.ExecutionEngineEndpoint.Value)
+	}
+	badCA := filepath.Join(t.TempDir(), "bad.pem")
+	require.NoError(t, file.WriteFile(badCA, []byte("not a certificate")))
+	for _, tt := range []struct{ endpoint, ca, wantErr string }{
+		{flags.ExecutionEngineEndpoint.Value, "", ""},
+		{"http://127.0.0.1:8551", "", ""},
+		{"http://engine.example:8551", "", "requires post-quantum HTTPS"},
+		{"http://127.0.0.1:8551", badCA, "requires an HTTPS"},
+		{"https://engine.example:8551", badCA, "no certificates"},
+	} {
+		set := flag.NewFlagSet("test", 0)
+		set.String(flags.ExecutionEngineEndpoint.Name, tt.endpoint, "")
+		set.String(flags.ExecutionTLSCAFlag.Name, tt.ca, "")
+		_, err := FlagOptions(cli.NewContext(&cli.App{}, set, nil))
+		if tt.wantErr != "" {
+			require.ErrorContains(t, tt.wantErr, err)
+		} else {
+			require.NoError(t, err)
+		}
+	}
 }

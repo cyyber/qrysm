@@ -3,6 +3,7 @@
 package flags
 
 import (
+	"github.com/theQRL/go-qrl/node"
 	"github.com/theQRL/qrysm/cmd"
 	"github.com/theQRL/qrysm/config/params"
 	"github.com/urfave/cli/v2"
@@ -31,11 +32,15 @@ var (
 		Usage: "A percentage boost for local block construction as a Uint64. This is used to prioritize local block construction over relay/builder block construction" +
 			"Boost is an additional percentage to multiple local block value. Use builder block if: builder_bid_value * 100 > local_block_value * (local-block-value-boost + 100)",
 	}
-	// ExecutionEngineEndpoint provides an HTTP access endpoint to connect to an execution client on the execution layer
+	// ExecutionEngineEndpoint defaults to the same local socket as gqrl.
 	ExecutionEngineEndpoint = &cli.StringFlag{
 		Name:  "execution-endpoint",
-		Usage: "An execution client http endpoint. Can contain auth header as well in the format",
-		Value: "http://localhost:8551",
+		Usage: "Execution IPC path, loopback HTTP endpoint or post-quantum HTTPS URL.",
+		Value: node.DefaultIPCEndpoint("gqrl"),
+	}
+	ExecutionTLSCAFlag = &cli.StringFlag{
+		Name:  "execution-tls-ca",
+		Usage: "PEM file of trusted ML-DSA-87 roots for the HTTPS execution endpoint. Replaces the system trust store.",
 	}
 	// ExecutionEngineHeaders defines a list of HTTP headers to send with all execution client requests.
 	ExecutionEngineHeaders = &cli.StringFlag{

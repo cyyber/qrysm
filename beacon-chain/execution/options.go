@@ -1,6 +1,7 @@
 package execution
 
 import (
+	"crypto/x509"
 	"errors"
 
 	"github.com/theQRL/go-qrl/common"
@@ -35,6 +36,14 @@ func WithHttpEndpointAndJWTSecret(endpointString string, secret []byte) Option {
 		hEndpoint.Auth.Value = string(secret)
 
 		s.cfg.currHttpEndpoint = hEndpoint
+		return nil
+	}
+}
+
+// WithExecutionTLSRoots sets private trust anchors on the configured execution endpoint.
+func WithExecutionTLSRoots(roots *x509.CertPool) Option {
+	return func(s *Service) error {
+		s.cfg.currHttpEndpoint.TLSRoots = roots
 		return nil
 	}
 }

@@ -17,11 +17,11 @@ import (
 	"github.com/sirupsen/logrus"
 	"github.com/theQRL/go-qrl/core"
 	"github.com/theQRL/go-qrl/qrlclient"
-	"github.com/theQRL/go-qrl/rpc"
 	"github.com/theQRL/qrysm/beacon-chain/state"
 	"github.com/theQRL/qrysm/config/params"
 	"github.com/theQRL/qrysm/container/trie"
 	"github.com/theQRL/qrysm/io/file"
+	"github.com/theQRL/qrysm/network"
 	qrysmpb "github.com/theQRL/qrysm/proto/qrysm/v1alpha1"
 	"github.com/theQRL/qrysm/runtime/interop"
 	"github.com/theQRL/qrysm/runtime/version"
@@ -294,7 +294,7 @@ func generateGenesis(ctx context.Context) (state.BeaconState, error) {
 
 	if f.OverrideExecutionData {
 		log.Print("Overriding ExecutionData with data from execution client")
-		conn, err := rpc.Dial(generateGenesisStateFlags.ExecutionEndpoint)
+		conn, err := network.NewExecutionRPCClient(ctx, network.Endpoint{Url: generateGenesisStateFlags.ExecutionEndpoint}, nil)
 		if err != nil {
 			return nil, errors.Wrapf(
 				err,

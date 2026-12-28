@@ -1,9 +1,23 @@
 package network
 
 import (
+	"bytes"
+	"crypto/mldsa"
+	"crypto/rand"
+	"crypto/tls"
+	"crypto/x509"
+	"math/big"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"runtime"
+	"strings"
 	"testing"
+	"time"
 
+	"github.com/golang-jwt/jwt/v4"
 	logTest "github.com/sirupsen/logrus/hooks/test"
+	"github.com/theQRL/go-qrl/rpc"
 	"github.com/theQRL/qrysm/network/authorization"
 	"github.com/theQRL/qrysm/testing/assert"
 	"github.com/theQRL/qrysm/testing/require"
@@ -205,4 +219,145 @@ func TestHttpEndpoint(t *testing.T) {
 		assert.Equal(t, authorization.None, endpoint.Auth.Method)
 		assert.LogsContain(t, hook, "Skipping authorization")
 	})
+}
+
+func TestExecutionURL(t *testing.T) {
+	u, err := HttpEndpoint("http://localhost:8551").ExecutionURL()
+	require.NoError(t, err)
+	assert.Equal(t, "http://127.0.0.1:8551", u.String())
+
+	for _, endpoint := range []string{
+		"/tmp/gqrl.ipc", "ipc:///tmp/gqrl.ipc", "\\\\.\\pipe\\gqrl.ipc",
+		"http://127.0.0.1:8551", "http://[::1]:8551", "https://engine.example:8551",
+	} {
+		_, err := HttpEndpoint(endpoint).ExecutionURL()
+		require.NoError(t, err, endpoint)
+	}
+	for _, endpoint := range []string{
+		"", "http://", "http://localhost.example", "http://engine.example", "http://192.0.2.1",
+		"http://0.0.0.0:8551", "http://[::]", "https://user@engine.example",
+		"ws://127.0.0.1:8551", "ipc://remote/socket", `\\server\pipe\gqrl.ipc`,
+	} {
+		if _, err := HttpEndpoint(endpoint).ExecutionURL(); err == nil {
+			t.Errorf("unexpectedly accepted %q", endpoint)
+		}
+	}
+}
+
+type ipcEngine struct{}
+
+func (ipcEngine) Hello() string { return "ok" }
+
+func TestExecutionRPCIPC(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("requires a Unix domain socket")
+	}
+	// Use a short relative path even in deeply nested Bazel sandboxes.
+	t.Chdir(t.TempDir())
+	listener, server, err := rpc.StartIPCEndpoint("gqrl.ipc", []rpc.API{
+		{Namespace: "engine", Service: ipcEngine{}, Authenticated: true},
+	})
+	require.NoError(t, err)
+	defer server.Stop()
+	defer listener.Close()
+	client, err := NewExecutionRPCClient(t.Context(), Endpoint{Url: "gqrl.ipc"}, nil)
+	require.NoError(t, err)
+	defer client.Close()
+	var result string
+	require.NoError(t, client.CallContext(t.Context(), &result, "engine_hello"))
+	require.Equal(t, "ok", result)
+}
+
+func TestExecutionHTTPClientForbidsRemotePlaintext(t *testing.T) {
+	for _, client := range []*http.Client{Endpoint{}.HttpClient(), NewHttpClientWithSecret("secret")} {
+		_, err := client.Get("http://engine.example:8551")
+		require.ErrorContains(t, "requires post-quantum HTTPS", err)
+	}
+}
+
+func TestExecutionRPCForbidsRedirect(t *testing.T) {
+	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		t.Error("unexpected request to redirect target")
+	}))
+	defer target.Close()
+	source := httptest.NewServer(http.RedirectHandler(target.URL, http.StatusTemporaryRedirect))
+	defer source.Close()
+	endpoint := HttpEndpoint(source.URL)
+	endpoint.Auth = AuthorizationData{Method: authorization.Bearer, Value: strings.Repeat("x", 32)}
+	client, err := NewExecutionRPCClient(t.Context(), endpoint, nil)
+	require.NoError(t, err)
+	defer client.Close()
+	var result string
+	if err := client.Call(&result, "qrl_chainId"); err == nil {
+		t.Fatal("expected redirect to be rejected")
+	}
+}
+
+func TestExecutionRPCTLS(t *testing.T) {
+	key, err := mldsa.GenerateKey(mldsa.MLDSA87())
+	require.NoError(t, err)
+	cert := &x509.Certificate{
+		SerialNumber: big.NewInt(1),
+		NotBefore:    time.Now().Add(-time.Hour), NotAfter: time.Now().Add(time.Hour),
+		IPAddresses: []net.IP{net.IPv4(127, 0, 0, 1), net.IPv6loopback},
+		KeyUsage:    x509.KeyUsageDigitalSignature,
+		ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
+	}
+	der, err := x509.CreateCertificate(rand.Reader, cert, cert, key.Public(), key)
+	require.NoError(t, err)
+	pqCert := []tls.Certificate{{Certificate: [][]byte{der}, PrivateKey: key}}
+	secret := bytes.Repeat([]byte{0x5a}, 32)
+	for _, test := range []struct {
+		name   string
+		certs  []tls.Certificate
+		curve  tls.CurveID
+		trust  bool
+		wantOK bool
+	}{
+		{"ML-DSA-87 and ML-KEM-1024", pqCert, tls.MLKEM1024, true, true},
+		{"untrusted issuer", pqCert, tls.MLKEM1024, false, false},
+		{"classical certificate", nil, tls.MLKEM1024, true, false},
+		{"classical key exchange", pqCert, tls.X25519, true, false},
+		{"hybrid key exchange", pqCert, tls.X25519MLKEM768, true, false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			server := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if !test.wantOK {
+					t.Error("RPC reached an untrusted server")
+					return
+				}
+				if r.TLS == nil || r.TLS.CurveID != tls.MLKEM1024 || r.TLS.Version != tls.VersionTLS13 {
+					t.Error("wrong TLS configuration")
+				}
+				token, err := jwt.Parse(strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "), func(*jwt.Token) (any, error) {
+					return secret, nil
+				}, jwt.WithValidMethods([]string{"HS256"}))
+				if err != nil || !token.Valid || r.Header.Get("X-Test") != "ok" {
+					t.Error("missing or invalid Engine headers")
+				}
+				w.Header().Set("Content-Type", "application/json")
+				_, _ = w.Write([]byte(`{"jsonrpc":"2.0","id":1,"result":"0x1"}`))
+			}))
+			server.TLS = &tls.Config{MinVersion: tls.VersionTLS13, CurvePreferences: []tls.CurveID{test.curve}, Certificates: test.certs}
+			server.StartTLS()
+			defer server.Close()
+			endpoint := HttpEndpoint(server.URL)
+			endpoint.TLSRoots = x509.NewCertPool()
+			if test.trust {
+				endpoint.TLSRoots.AddCert(server.Certificate())
+			}
+			endpoint.Auth = AuthorizationData{Method: authorization.Bearer, Value: string(secret)}
+			client, err := NewExecutionRPCClient(t.Context(), endpoint, http.Header{"X-Test": {"ok"}})
+			require.NoError(t, err)
+			defer client.Close()
+			var result string
+			err = client.Call(&result, "qrl_chainId")
+			if test.wantOK {
+				require.NoError(t, err)
+				require.Equal(t, "0x1", result)
+			} else if err == nil {
+				t.Fatal("expected TLS handshake to fail")
+			}
+		})
+	}
 }

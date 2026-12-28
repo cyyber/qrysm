@@ -112,7 +112,8 @@ func (s *Service) retryExecutionClientConnection(ctx context.Context, err error)
 // Initializes an RPC connection with authentication headers.
 func (s *Service) newRPCClientWithAuth(ctx context.Context, endpoint network.Endpoint) (*rpc.Client, error) {
 	headers := http.Header{}
-	if endpoint.Auth.Method != authorization.None {
+	// The RPC auth callback signs requests. Never store the raw secret in HTTP headers.
+	if endpoint.Auth.Method != authorization.None && endpoint.Auth.Method != authorization.Bearer {
 		header, err := endpoint.Auth.ToHeaderValue()
 		if err != nil {
 			return nil, err

@@ -86,12 +86,7 @@ func ExpandSingleEndpointIfFile(ctx *cli.Context, flag *cli.StringFlag) error {
 		return nil
 	}
 	web3endpoint := ctx.String(flag.Name)
-	switch {
-	case strings.HasPrefix(web3endpoint, "http://"):
-	case strings.HasPrefix(web3endpoint, "https://"):
-	case strings.HasPrefix(web3endpoint, "ws://"):
-	case strings.HasPrefix(web3endpoint, "wss://"):
-	default:
+	if !strings.Contains(web3endpoint, "://") {
 		web3endpoint, err := file.ExpandPath(ctx.String(flag.Name))
 		if err != nil {
 			return errors.Wrapf(err, "could not expand path for %s", ctx.String(flag.Name))

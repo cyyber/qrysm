@@ -32,16 +32,33 @@ type jwtTransport struct {
 // an JWT bearer token in the Authorization request header of every outgoing request
 // our HTTP client makes.
 func (t *jwtTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	// Direct HTTP clients also need the Engine endpoint checks before
+	// transmitting credentials. Keep the caller's request immutable.
+	u, err := (Endpoint{Url: req.URL.String()}).ExecutionURL()
+	if err != nil {
+		return nil, err
+	}
+	req = req.Clone(req.Context())
+	req.URL = u
+	if t.jwtSecret != nil {
+		if err := setJWT(req.Header, t.jwtSecret); err != nil {
+			return nil, err
+		}
+	}
+	return t.underlyingTransport.RoundTrip(req)
+}
+
+func setJWT(headers http.Header, secret []byte) error {
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
 		// Required claim for engine API auth. "iat" stands for issued at
 		// and it must be a unix timestamp that is +/- 5 seconds from the current
 		// timestamp at the moment the server verifies this value.
 		"iat": time.Now().Unix(),
 	})
-	tokenString, err := token.SignedString(t.jwtSecret)
+	tokenString, err := token.SignedString(secret)
 	if err != nil {
-		return nil, errors.Wrap(err, "could not produce signed JWT token")
+		return errors.Wrap(err, "could not produce signed JWT token")
 	}
-	req.Header.Set("Authorization", "Bearer "+tokenString)
-	return t.underlyingTransport.RoundTrip(req)
+	headers.Set("Authorization", "Bearer "+tokenString)
+	return nil
 }

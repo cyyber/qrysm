@@ -1,6 +1,7 @@
 package execution
 
 import (
+	"crypto/x509"
 	"encoding/hex"
 	"fmt"
 	"strings"
@@ -10,12 +11,17 @@ import (
 	"github.com/theQRL/qrysm/beacon-chain/execution"
 	"github.com/theQRL/qrysm/cmd/beacon-chain/flags"
 	"github.com/theQRL/qrysm/io/file"
+	"github.com/theQRL/qrysm/network"
 	"github.com/urfave/cli/v2"
 )
 
 // FlagOptions for execution service flag configurations.
 func FlagOptions(c *cli.Context) ([]execution.Option, error) {
 	endpoint, err := parseExecutionChainEndpoint(c)
+	if err != nil {
+		return nil, err
+	}
+	u, err := network.HttpEndpoint(endpoint).ExecutionURL()
 	if err != nil {
 		return nil, err
 	}
@@ -31,6 +37,20 @@ func FlagOptions(c *cli.Context) ([]execution.Option, error) {
 	}
 	if len(jwtSecret) > 0 {
 		opts = append(opts, execution.WithHttpEndpointAndJWTSecret(endpoint, jwtSecret))
+	}
+	if ca := c.String(flags.ExecutionTLSCAFlag.Name); ca != "" {
+		if u.Scheme != "https" {
+			return nil, errors.New("--execution-tls-ca requires an HTTPS execution endpoint")
+		}
+		pem, err := file.ReadFileAsBytes(ca)
+		if err != nil {
+			return nil, errors.Wrap(err, "could not read execution TLS roots")
+		}
+		roots := x509.NewCertPool()
+		if !roots.AppendCertsFromPEM(pem) {
+			return nil, errors.New("no certificates in execution TLS CA file")
+		}
+		opts = append(opts, execution.WithExecutionTLSRoots(roots))
 	}
 	return opts, nil
 }

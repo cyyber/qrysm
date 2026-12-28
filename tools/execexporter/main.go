@@ -18,6 +18,7 @@ import (
 	"github.com/theQRL/go-qrl/common"
 	"github.com/theQRL/go-qrl/params"
 	"github.com/theQRL/go-qrl/qrlclient"
+	"github.com/theQRL/qrysm/network"
 	_ "github.com/theQRL/qrysm/runtime/maxprocs"
 )
 
@@ -29,9 +30,8 @@ var (
 )
 
 var (
-	port = flag.Int("port", 9090, "Port to serve /metrics")
-	// TODO(now.youtrack.cloud/issue/TQ-1)
-	web3URL         = flag.String("web3-provider", "https://goerli.prylabs.net", "Web3 URL to access information about execution")
+	port            = flag.Int("port", 9090, "Port to serve /metrics")
+	web3URL         = flag.String("web3-provider", "http://127.0.0.1:8545", "Execution IPC path, loopback HTTP endpoint or post-quantum HTTPS URL")
 	prefix          = flag.String("prefix", "", "Metrics prefix.")
 	addressFilePath = flag.String("addresses", "", "File path to addresses text file.")
 )
@@ -93,9 +93,12 @@ type Watching struct {
 
 // ConnectionToGqrl - Connect to remote server.
 func ConnectionToGqrl(url string) error {
-	var err error
-	qrl, err = qrlclient.Dial(url)
-	return err
+	conn, err := network.NewExecutionRPCClient(context.Background(), network.Endpoint{Url: url}, nil)
+	if err != nil {
+		return err
+	}
+	qrl = qrlclient.NewClient(conn)
+	return nil
 }
 
 // QRLBalance from remote server.

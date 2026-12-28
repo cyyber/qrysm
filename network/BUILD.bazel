@@ -33,5 +33,6 @@ go_test(
         "//testing/require",
         "@com_github_golang_jwt_jwt_v4//:jwt",
         "@com_github_sirupsen_logrus//hooks/test",
+        "@com_github_theqrl_go_qrl//rpc",
     ],
 )

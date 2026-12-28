@@ -2,12 +2,17 @@ package network
 
 import (
 	"context"
+	"crypto/mldsa"
+	"crypto/tls"
+	"crypto/x509"
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 
 	log "github.com/sirupsen/logrus"
 	"github.com/theQRL/go-qrl/rpc"
@@ -16,8 +21,9 @@ import (
 
 // Endpoint is an endpoint with authorization data.
 type Endpoint struct {
-	Url  string
-	Auth AuthorizationData
+	Url      string
+	Auth     AuthorizationData
+	TLSRoots *x509.CertPool
 }
 
 // AuthorizationData holds all information necessary to authorize with HTTP.
@@ -28,16 +34,61 @@ type AuthorizationData struct {
 
 // Equals compares two endpoints for equality.
 func (e Endpoint) Equals(other Endpoint) bool {
-	return e.Url == other.Url && e.Auth.Equals(other.Auth)
+	return e.Url == other.Url && e.Auth.Equals(other.Auth) && e.TLSRoots.Equal(other.TLSRoots)
 }
 
-// HttpClient creates a http client object dependant
-// on the properties of the network endpoint.
+// HttpClient builds a direct HTTP client for this endpoint.
 func (e Endpoint) HttpClient() *http.Client {
-	if e.Auth.Method != authorization.Bearer {
-		return http.DefaultClient
+	client := e.executionClient()
+	tr := &jwtTransport{underlyingTransport: client.Transport}
+	if e.Auth.Method == authorization.Bearer {
+		tr.jwtSecret = []byte(e.Auth.Value)
 	}
-	return NewHttpClientWithSecret(e.Auth.Value)
+	client.Transport = tr
+	return client
+}
+
+// Redirects could forward Engine credentials to another host or downgrade to plaintext.
+func (e Endpoint) executionClient() *http.Client {
+	transport := &http.Transport{
+		TLSClientConfig: &tls.Config{
+			MinVersion:       tls.VersionTLS13,
+			CurvePreferences: []tls.CurveID{tls.MLKEM1024},
+			RootCAs:          e.TLSRoots,
+			VerifyConnection: verifyExecutionTLS,
+		},
+		TLSHandshakeTimeout: 10 * time.Second,
+		IdleConnTimeout:     90 * time.Second,
+	}
+	return &http.Client{
+		Timeout:   DefaultRPCHTTPTimeout,
+		Transport: transport,
+		CheckRedirect: func(*http.Request, []*http.Request) error {
+			return errors.New("execution RPC redirects are forbidden")
+		},
+	}
+}
+
+// verifyExecutionTLS runs after regular certificate and hostname verification.
+// The leaf key also determines the TLS CertificateVerify signing algorithm.
+func verifyExecutionTLS(cs tls.ConnectionState) error {
+	if cs.Version != tls.VersionTLS13 || cs.CurveID != tls.MLKEM1024 {
+		return errors.New("execution RPC requires TLS 1.3 with ML-KEM-1024")
+	}
+	for _, chain := range cs.VerifiedChains {
+		valid := len(chain) > 0
+		for _, cert := range chain {
+			key, ok := cert.PublicKey.(*mldsa.PublicKey)
+			if !ok || key.Parameters() != mldsa.MLDSA87() || cert.SignatureAlgorithm != x509.MLDSA87 {
+				valid = false
+				break
+			}
+		}
+		if valid {
+			return nil
+		}
+	}
+	return errors.New("execution RPC requires an ML-DSA-87 certificate chain")
 }
 
 // Equals compares two authorization data objects for equality.
@@ -113,36 +164,69 @@ func Method(auth string) authorization.Method {
 // NewHttpClientWithSecret returns a http client that utilizes
 // jwt authentication.
 func NewHttpClientWithSecret(secret string) *http.Client {
-	authTransport := &jwtTransport{
-		underlyingTransport: http.DefaultTransport,
-		jwtSecret:           []byte(secret),
-	}
-	return &http.Client{
-		Timeout:   DefaultRPCHTTPTimeout,
-		Transport: authTransport,
-	}
+	return Endpoint{Auth: AuthorizationData{Method: authorization.Bearer, Value: secret}}.HttpClient()
 }
 
-func NewExecutionRPCClient(ctx context.Context, endpoint Endpoint, headers http.Header) (*rpc.Client, error) {
-	// Need to handle ipc and http
-	var client *rpc.Client
-	u, err := url.Parse(endpoint.Url)
+// ExecutionURL validates the Engine transport before startup and on reconnect.
+func (e Endpoint) ExecutionURL() (*url.URL, error) {
+	u, err := url.Parse(e.Url)
 	if err != nil {
 		return nil, err
 	}
+	if e.TLSRoots != nil && u.Scheme != "https" {
+		return nil, errors.New("execution TLS roots require HTTPS")
+	}
 	switch u.Scheme {
 	case "http", "https":
-		client, err = rpc.DialOptions(ctx, endpoint.Url, rpc.WithHTTPClient(endpoint.HttpClient()), rpc.WithHeaders(headers))
-		if err != nil {
-			return nil, err
+		if u.Hostname() == "" || u.User != nil || u.Fragment != "" {
+			return nil, errors.New("invalid execution RPC URL")
+		}
+		if u.Scheme == "http" {
+			host := u.Hostname()
+			if strings.EqualFold(host, "localhost") {
+				// Avoid relying on DNS to keep plaintext traffic on loopback.
+				port := u.Port()
+				u.Host = "127.0.0.1"
+				if port != "" {
+					u.Host = net.JoinHostPort(u.Host, port)
+				}
+			} else if !net.ParseIP(host).IsLoopback() {
+				return nil, errors.New("remote execution RPC requires post-quantum HTTPS")
+			}
 		}
 	case "", "ipc":
-		client, err = rpc.DialIPC(ctx, endpoint.Url)
-		if err != nil {
-			return nil, err
+		if u.Host != "" || u.Path == "" {
+			return nil, errors.New("invalid execution IPC path")
+		}
+		// Windows also accepts remote UNC paths for named pipes.
+		path := strings.ReplaceAll(u.Path, "/", `\`)
+		if strings.HasPrefix(path, `\\`) && !strings.HasPrefix(strings.ToLower(path), `\\.\pipe\`) {
+			return nil, errors.New("execution IPC requires a local socket or named pipe")
 		}
 	default:
 		return nil, fmt.Errorf("no known transport for URL scheme %q", u.Scheme)
 	}
-	return client, nil
+	return u, nil
+}
+
+func NewExecutionRPCClient(ctx context.Context, endpoint Endpoint, headers http.Header) (*rpc.Client, error) {
+	u, err := endpoint.ExecutionURL()
+	if err != nil {
+		return nil, err
+	}
+	switch u.Scheme {
+	case "":
+		return rpc.DialIPC(ctx, endpoint.Url)
+	case "ipc":
+		return rpc.DialIPC(ctx, u.Path)
+	default:
+		opts := []rpc.ClientOption{rpc.WithHTTPClient(endpoint.executionClient()), rpc.WithHeaders(headers)}
+		if endpoint.Auth.Method == authorization.Bearer {
+			secret := []byte(endpoint.Auth.Value)
+			opts = append(opts, rpc.WithHTTPAuth(func(h http.Header) error {
+				return setJWT(h, secret)
+			}))
+		}
+		return rpc.DialOptions(ctx, u.String(), opts...)
+	}
 }

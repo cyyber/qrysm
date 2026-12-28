@@ -15,7 +15,6 @@ import (
 	"github.com/theQRL/go-qrl/common"
 	"github.com/theQRL/go-qrl/crypto/pqcrypto/wallet"
 	"github.com/theQRL/go-qrl/qrlclient"
-	"github.com/theQRL/go-qrl/rpc"
 	"github.com/theQRL/qrysm/cmd"
 	"github.com/theQRL/qrysm/cmd/staking-deposit-cli/deposit/flags"
 	"github.com/theQRL/qrysm/cmd/staking-deposit-cli/stakingdeposit"
@@ -24,6 +23,7 @@ import (
 	"github.com/theQRL/qrysm/contracts/deposit"
 	"github.com/theQRL/qrysm/encoding/bytesutil"
 	"github.com/theQRL/qrysm/monitoring/progress"
+	"github.com/theQRL/qrysm/network"
 	"github.com/urfave/cli/v2"
 )
 
@@ -57,10 +57,11 @@ func submitDeposits(cliCtx *cli.Context) error {
 	}
 
 	web3Provider := cliCtx.String(flags.HTTPWeb3ProviderFlag.Name)
-	rpcClient, err := rpc.Dial(web3Provider)
+	rpcClient, err := network.NewExecutionRPCClient(cliCtx.Context, network.Endpoint{Url: web3Provider}, nil)
 	if err != nil {
 		return fmt.Errorf("failed to connect to the qrl provider. reason: %v", err)
 	}
+	defer rpcClient.Close()
 	qrlCli := qrlclient.NewClient(rpcClient)
 	chainID, err := qrlCli.ChainID(cliCtx.Context)
 	if err != nil {
