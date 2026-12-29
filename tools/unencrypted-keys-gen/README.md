@@ -1,19 +1,14 @@
 # Unencrypted Keys Generator
 
-This tool is used to generate JSON file of unencrypted, base64 encoded, validator
-signing and withdrawal keys. These keys can be fed into the Qrysm validator
-client for fast development startup times instead of using the Qrysm keystore.
+This development tool writes unencrypted ML-DSA-87 validator seeds to a JSON
+file. Each `validator_key` contains a base64-encoded seed. Keep the file private
+and use these keys only for testing.
 
-Usage:
+The following command generates 64 deterministic validator keys.
 
-```
+```sh
 bazel run //tools/unencrypted-keys-gen -- --num-keys 64 --output-json /path/to/output.json
 ```
 
-Which will create 64 BLS private keys each for validator signing and withdrawals. 
-These will then be output to an `output.json` file. Both arguments are required. 
-The file can then be used to start the Qrysm validator with the command:
-
-```
-bazel run //validator -- --unencrypted-keys /path/to/output.json
-```
+Both arguments are required. Use `--start-index` to select the first
+deterministic key or `--random` to generate random keys.

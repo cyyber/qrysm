@@ -17,7 +17,7 @@ func SyncCommitteeRoot(committee *qrysmpb.SyncCommittee) ([64]byte, error) {
 		return [64]byte{}, nil
 	}
 
-	// Field 1:  Vector[BLSPubkey, SYNC_COMMITTEE_SIZE]
+	// Merkleize the vector of ML-DSA-87 public keys.
 	pubKeyRoots := make([][64]byte, 0)
 	for _, pubkey := range committee.Pubkeys {
 		r, err := merkleizePubkey(pubkey)

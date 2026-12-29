@@ -112,25 +112,8 @@ func AttestingIndices(bf bitfield.Bitfield, committee []primitives.ValidatorInde
 	return indices, nil
 }
 
-// VerifyIndexedAttestationSig this helper function performs the last part of the
-// spec indexed attestation validation starting at Verify aggregate signature
-// comment.
-//
-// Spec pseudocode definition:
-//
-//	def is_valid_indexed_attestation(state: BeaconState, indexed_attestation: IndexedAttestation) -> bool:
-//	 """
-//	 Check if ``indexed_attestation`` is not empty, has sorted and unique indices and has a valid aggregate signature.
-//	 """
-//	 # Verify indices are sorted and unique
-//	 indices = indexed_attestation.attesting_indices
-//	 if len(indices) == 0 or not indices == sorted(set(indices)):
-//	     return False
-//	 # Verify aggregate signature
-//	 pubkeys = [state.validators[i].pubkey for i in indices]
-//	 domain = get_domain(state, DOMAIN_BEACON_ATTESTER, indexed_attestation.data.target.epoch)
-//	 signing_root = compute_signing_root(indexed_attestation.data, domain)
-//	 return bls.FastAggregateVerify(pubkeys, signing_root, indexed_attestation.signature)
+// VerifyIndexedAttestationSigs verifies one ML-DSA-87 signature per public
+// key, in attesting index order, over the same signing root.
 func VerifyIndexedAttestationSigs(ctx context.Context, indexedAtt *qrysmpb.IndexedAttestation, pubKeys []ml_dsa_87.PublicKey, domain []byte) error {
 	_, span := trace.StartSpan(ctx, "attestationutil.VerifyIndexedAttestationSigs")
 	defer span.End()
@@ -170,25 +153,8 @@ func VerifyIndexedAttestationSigs(ctx context.Context, indexedAtt *qrysmpb.Index
 	return nil
 }
 
-// IsValidAttestationIndices this helper function performs the first part of the
-// spec indexed attestation validation starting at Check if “indexed_attestation“
-// comment and ends at Verify aggregate signature comment.
-//
-// Spec pseudocode definition:
-//
-//	def is_valid_indexed_attestation(state: BeaconState, indexed_attestation: IndexedAttestation) -> bool:
-//	  """
-//	  Check if ``indexed_attestation`` is not empty, has sorted and unique indices and has a valid aggregate signature.
-//	  """
-//	  # Verify indices are sorted and unique
-//	  indices = indexed_attestation.attesting_indices
-//	  if len(indices) == 0 or not indices == sorted(set(indices)):
-//	      return False
-//	  # Verify aggregate signature
-//	  pubkeys = [state.validators[i].pubkey for i in indices]
-//	  domain = get_domain(state, DOMAIN_BEACON_ATTESTER, indexed_attestation.data.target.epoch)
-//	  signing_root = compute_signing_root(indexed_attestation.data, domain)
-//	  return bls.FastAggregateVerify(pubkeys, signing_root, indexed_attestation.signature)
+// IsValidAttestationIndices checks that the attesting indices are nonempty,
+// strictly increasing and within the committee size limit.
 func IsValidAttestationIndices(ctx context.Context, indexedAttestation *qrysmpb.IndexedAttestation) error {
 	_, span := trace.StartSpan(ctx, "attestationutil.IsValidAttestationIndices")
 	defer span.End()

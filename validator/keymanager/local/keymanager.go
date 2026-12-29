@@ -38,7 +38,7 @@ const (
 	AccountsKeystoreFileName = "all-accounts.keystore.json"
 )
 
-// Keymanager implementation for local keystores utilizing EIP-2335.
+// Keymanager manages the local QRL validator keystore.
 type Keymanager struct {
 	wallet iface.Wallet
 	// mu serializes the changes of accountsStore: imports and deletions copy it,

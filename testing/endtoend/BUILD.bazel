@@ -4,7 +4,7 @@ load("@qrysm//tools/go:def.bzl", "go_test")
 # gazelle:exclude mainnet_e2e_test.go
 # gazelle:exclude mainnet_scenario_e2e_test.go
 # gazelle:exclude minimal_scenario_e2e_test.go
-# gazelle:exclude minimal_builder_e2e_test.go
+# gazelle:exclude minimum_builder_e2e_test.go
 
 # Presubmit tests represent the group of endtoend tests that are run on pull
 # requests and must be passing before a pull request can merge.
@@ -127,7 +127,7 @@ go_test(
         "component_handler_test.go",
         "endtoend_setup_test.go",
         "endtoend_test.go",
-        "minimal_builder_e2e_test.go",
+        "minimum_builder_e2e_test.go",
     ],
     args = ["-test.v"],
     data = [
@@ -137,7 +137,6 @@ go_test(
         "//config/params:custom_configs",
         "//tools/bootnode",
         "@com_github_theqrl_go_qrl//cmd/gqrl",
-        "@web3signer",
     ],
     qrl_network = "minimal",
     flaky = True,
@@ -169,7 +168,6 @@ go_test(
         "//config/params:custom_configs",
         "//tools/bootnode",
         "@com_github_theqrl_go_qrl//cmd/gqrl",
-        "@web3signer",
     ],
     qrl_network = "mainnet",
     flaky = True,
@@ -202,7 +200,6 @@ go_test(
         "//config/params:custom_configs",
         "//tools/bootnode",
         "@com_github_theqrl_go_qrl//cmd/gqrl",
-        "@web3signer",
     ],
     qrl_network = "mainnet",
     flaky = True,
@@ -235,7 +232,6 @@ go_test(
         "//config/params:custom_configs",
         "//tools/bootnode",
         "@com_github_theqrl_go_qrl//cmd/gqrl",
-        "@web3signer",
     ],
     qrl_network = "minimal",
     flaky = True,

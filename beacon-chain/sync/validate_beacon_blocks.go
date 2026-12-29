@@ -35,9 +35,8 @@ var (
 	errBlockSlotNotAfterParent  = errors.New("block slot is not higher than its parent slot")
 )
 
-// validateBeaconBlockPubSub checks that the incoming block has a valid BLS signature.
-// Blocks that have already been seen are ignored. If the BLS signature is any valid signature,
-// this method rebroadcasts the message.
+// validateBeaconBlockPubSub checks the block and its proposer signature
+// before accepting it for propagation.
 func (s *Service) validateBeaconBlockPubSub(ctx context.Context, pid peer.ID, msg *pubsub.Message) (pubsub.ValidationResult, error) {
 	receivedTime := qrysmTime.Now()
 	// Validation runs on publish (not just subscriptions), so we should approve any message from

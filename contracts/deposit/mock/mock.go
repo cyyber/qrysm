@@ -48,7 +48,8 @@ func Setup(options ...func(nodeConf *node.Config, qrlConf *qrlconfig.Config)) (*
 	if err != nil {
 		return nil, err
 	}
-	startingBalance, _ := new(big.Int).SetString("100000000000000000000000000000000000000", 10)
+	// Fund the 100 deposits in the trie tests and leave room for gas.
+	startingBalance := new(big.Int).Mul(Amount40000Quanta(), big.NewInt(101))
 	genesis[addr] = core.GenesisAccount{Balance: startingBalance}
 	options = append([]func(*node.Config, *qrlconfig.Config){simulated.WithBlockGasLimit(20000000)}, options...)
 	backend := simulated.NewBackend(genesis, options...)
