@@ -2,7 +2,6 @@ package blockchain
 
 import (
 	"context"
-	"encoding/hex"
 	"testing"
 	"time"
 
@@ -36,6 +35,10 @@ func TestReceiveBlock_Simulation(t *testing.T) {
 
 	genesis, keys := util.DeterministicGenesisStateZond(t, numValidators)
 
+	// This synthetic state funds the validators separately from the reward
+	// pool. The first epoch uses uncapped rewards until the slot 128 reset.
+	require.Equal(t, uint64(1_000_000*1e9), genesis.EmissionRemaining())
+
 	// Set genesis time far in the past so that any slot we test is in the past
 	genesisTime := uint64(qrysmTime.Now().Unix()) - 90000000
 	require.NoError(t, genesis.SetGenesisTime(genesisTime))
@@ -56,7 +59,7 @@ func TestReceiveBlock_Simulation(t *testing.T) {
 	// minimalTestService calls NewService, but we might need to call saveGenesisData
 	require.NoError(t, s.saveGenesisData(ctx, genesis))
 	currState := genesis.Copy()
-	addressToBalance := make(map[string]uint64)
+	var withdrawn uint64
 	for slot := primitives.Slot(1); slot <= primitives.Slot(totalSlots); slot++ {
 		// Prepare block generation config
 		// Use default but maybe customize if needed.
@@ -85,12 +88,15 @@ func TestReceiveBlock_Simulation(t *testing.T) {
 		// In a real scenario, ReceiveBlock updates the service's head state.
 		// We should use the post-state from the service.
 		currState = s.head.state.Copy()
+		if slot == slotsPerEpoch {
+			require.Equal(t, uint64(61), currState.EpochRewardCap())
+		}
 		executionData, err := roBlock.Block().Body().Execution()
 		require.NoError(t, err)
 		withdrawals, err := executionData.Withdrawals()
 		require.NoError(t, err)
 		for _, w := range withdrawals {
-			addressToBalance[hex.EncodeToString(w.Address)] += w.Amount
+			withdrawn += w.Amount
 		}
 	}
 
@@ -101,32 +107,24 @@ func TestReceiveBlock_Simulation(t *testing.T) {
 	}
 	headState, err := s.HeadState(ctx)
 	require.NoError(t, err)
+	openingBalances := genesis.Balances()
+	total := withdrawn
 	for i, bal := range headState.Balances() {
-		require.Equal(t, true, bal >= genesis.Balances()[i],
-			"Validator %d balance decreased: %d -> %d", i, genesis.Balances()[i], bal)
+		require.Equal(t, true, bal >= openingBalances[i],
+			"Validator %d balance decreased: %d -> %d", i, openingBalances[i], bal)
+		total += bal - openingBalances[i]
 	}
-	for i, val := range s.headState(ctx).Validators() {
-		d, err := walletmldsa87.NewMLDSA87Descriptor()
-		if err != nil {
-			t.Fatal(err)
-		}
-		descriptor := d.ToDescriptor()
-		withdrawalAddr, err := pqcrypto.PublicKeyAndDescriptorToAddress(val.PublicKey, descriptor)
-		if err != nil {
-			t.Fatal(err)
-		}
-		addressToBalance[hex.EncodeToString(withdrawalAddr.Bytes())] += headState.Balances()[i] - val.EffectiveBalance
-	}
-	total := uint64(0)
-	i := 0
-	for key, balance := range addressToBalance {
-		i += 1
-		t.Logf("%d %s %d", i, key, balance)
-		total += balance
-	}
-	t.Logf("Total Emission: %d", total)
-	expectedEmission := uint64(767287460522)
-	require.Equal(t, expectedEmission, total, "Total emission mismatch")
+
+	// Slots 1–127 use a base reward of 6,320 shor, slots 128–256 use 61.
+	// The first attestation settlement occurs at slot 256.
+	const (
+		attestationProposers         = 80_125_807_419
+		syncParticipantsAndProposers = 23_745_348_224
+		attesters                    = 5_404_218_750
+	)
+	require.Equal(t, uint64(attestationProposers+syncParticipantsAndProposers+attesters), total, "Total emission mismatch")
+	// Full participation and zero base fees leave no penalties or burns.
+	require.Equal(t, genesis.EmissionRemaining()-total, headState.EmissionRemaining(), "Emission pool debit mismatch")
 }
 
 func TestReceiveBlock_Simulation_MissedDuties(t *testing.T) {
@@ -301,7 +299,10 @@ func TestReceiveBlock_Simulation_MissedDuties(t *testing.T) {
 	otherBalance := headState.Balances()[1]
 
 	require.Equal(t, uint64(39996065470458), targetBalance, "Target validator balance mismatch")
-	require.Equal(t, uint64(40000485932194), otherBalance, "Other validator balance mismatch")
+	// After the last withdrawal, validator 1 earns the three attestation
+	// components and three sync votes at the capped base of 315 shor.
+	const earned = 2_750_867 + 5_108_753 + 2_750_867 + 3*12_304
+	require.Equal(t, uint64(40_000*1e9+earned), otherBalance, "Other validator balance mismatch")
 }
 
 func TestReceiveBlock_Simulation_MissedDuties_WithLeak(t *testing.T) {
@@ -475,8 +476,20 @@ func TestReceiveBlock_Simulation_MissedDuties_WithLeak(t *testing.T) {
 	targetBalance := headState.Balances()[targetIdx]
 	otherBalance := headState.Balances()[1]
 
-	require.Equal(t, uint64(39990856508901), targetBalance, "Target validator balance mismatch")
-	require.Equal(t, uint64(39996161416756), otherBalance, "Other validator balance mismatch")
+	// Validator 16 misses every duty. Its sync penalty uses the uncapped
+	// base of 7,155 and the active increments at each epoch, even in a leak.
+	const (
+		missedSourceAndTarget = 563_421_811 + 1_046_354_798
+		inactivity            = 6_102_737_424 // Scores 4, 8, 12, 16.
+		missedSync            = 1_430_972_068
+	)
+	require.Equal(t, uint64(40_000*1e9-missedSourceAndTarget-inactivity-missedSync), targetBalance, "Target validator balance mismatch")
+
+	// Since its last withdrawal, validator 1 misses five attestations and
+	// earns sync rewards at capped bases of 78 and 79 shor.
+	const otherPenalties = 894_352_637 + 3_661_926_268
+	const otherSync = 7_904_081
+	require.Equal(t, uint64(40_000*1e9-otherPenalties+otherSync), otherBalance, "Other validator balance mismatch")
 }
 
 func TestReceiveBlock_Simulation_ProposerSlashing(t *testing.T) {
@@ -602,7 +615,14 @@ func TestReceiveBlock_Simulation_ProposerSlashing(t *testing.T) {
 
 	require.Equal(t, true, targetVal.Slashed, "Target validator should be slashed")
 	require.Equal(t, uint64(38749000000000), targetVal.EffectiveBalance, "Target effective balance mismatch")
-	require.Equal(t, uint64(38749714358941), headState.Balances()[targetIdx], "Target validator balance mismatch")
+	// The slash and missed source and target penalties are uncapped. Sync
+	// votes pay 12,304 shor at slots 128–255 and 12,342 after the reset.
+	const (
+		slash       = 40_000 * 1e9 / 32
+		missed      = 40_000 * 14_310 * (14 + 26) / 64
+		syncRewards = 128*12_304 + 12_342
+	)
+	require.Equal(t, initialEffectiveBalance-slash-missed+syncRewards, headState.Balances()[targetIdx], "Target validator balance mismatch")
 }
 
 func TestReceiveBlock_Simulation_AttesterSlashing(t *testing.T) {
@@ -614,19 +634,19 @@ func TestReceiveBlock_Simulation_AttesterSlashing(t *testing.T) {
 		name          string
 		numValidators uint64
 		slashingSlot  primitives.Slot
-		expectedEff   uint64 // Expected EffectiveBalance after all penalties.
+		uncappedBase  uint64 // Shor per increment for missed source and target penalties.
 	}{
 		{
 			name:          "512 validators, slashing at slot 129",
 			numValidators: 512,
 			slashingSlot:  129,
-			expectedEff:   38749000000000,
+			uncappedBase:  14_310,
 		},
 		{
 			name:          "256 validators, slashing at slot 257",
 			numValidators: 256,
 			slashingSlot:  257,
-			expectedEff:   38750000000000,
+			uncappedBase:  20_238,
 		},
 	}
 
@@ -668,6 +688,13 @@ func TestReceiveBlock_Simulation_AttesterSlashing(t *testing.T) {
 				stCopy := currState.Copy()
 				stCopy, err := transition.ProcessSlots(ctx, stCopy, slot)
 				require.NoError(t, err)
+
+				if slashingIncluded && slot%slotsPerEpoch == 0 {
+					// Check settlement before the block credits the next sync vote.
+					penalty := 40_000 * tt.uncappedBase * (14 + 26) / 64
+					before, after := currState.Balances()[targetIdx], stCopy.Balances()[targetIdx]
+					require.Equal(t, before-penalty, after, "Slashed attester penalty mismatch")
+				}
 
 				proposerIdx, err := helpers.BeaconProposerIndex(ctx, stCopy)
 				require.NoError(t, err)
@@ -732,7 +759,8 @@ func TestReceiveBlock_Simulation_AttesterSlashing(t *testing.T) {
 					// 2. Verify expected effective balance after epoch transition
 					if slots.ToEpoch(slot) > slots.ToEpoch(slashedInSlot) {
 						if targetVal.EffectiveBalance < initialEffectiveBalance {
-							require.Equal(t, tt.expectedEff, targetVal.EffectiveBalance)
+							// Capped rewards leave both balances just below 38,750 quanta.
+							require.Equal(t, uint64(38_749*1e9), targetVal.EffectiveBalance)
 							t.Logf("Slot %d: Target validator %d slashed and EffectiveBalance successfully decreased to %d",
 								slot, targetIdx, targetVal.EffectiveBalance)
 							return // Subtest successful

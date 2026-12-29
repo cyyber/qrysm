@@ -259,7 +259,7 @@ func TestExecutionRPCIPC(t *testing.T) {
 	})
 	require.NoError(t, err)
 	defer server.Stop()
-	defer listener.Close()
+	defer func() { require.NoError(t, listener.Close()) }()
 	client, err := NewExecutionRPCClient(t.Context(), Endpoint{Url: "gqrl.ipc"}, nil)
 	require.NoError(t, err)
 	defer client.Close()

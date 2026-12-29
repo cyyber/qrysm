@@ -52,9 +52,9 @@ func TestEmissionWeightedSettlement(t *testing.T) {
 
 				opening := tc.quanta * 1_000_000_000
 				// Isolate both sides of the cap without changing the network quotient.
-				cap, err := emission.RewardCap(cfg, opening/50_000, total, total)
+				rewardCap, err := emission.RewardCap(cfg, opening/50_000, total, total)
 				require.NoError(t, err)
-				require.Equal(t, tc.cap, cap)
+				require.Equal(t, tc.cap, rewardCap)
 				vals := make([]*qrysmpb.Validator, count)
 				flags := make([]byte, count)
 				balances := make([]uint64, count)
@@ -66,7 +66,7 @@ func TestEmissionWeightedSettlement(t *testing.T) {
 				st, err := state_native.InitializeFromProtoZond(&qrysmpb.BeaconStateZond{
 					Slot: cfg.SlotsPerEpoch, Validators: vals, Balances: balances,
 					InactivityScores: make([]uint64, count), PreviousEpochParticipation: flags,
-					CurrentEpochParticipation: flags, EmissionRemaining: opening, EpochRewardCap: cap,
+					CurrentEpochParticipation: flags, EmissionRemaining: opening, EpochRewardCap: rewardCap,
 				})
 				require.NoError(t, err)
 				vp, bp := settlementInputs(t, st)
@@ -212,24 +212,24 @@ func TestEmissionSyncPoolAndPenalty(t *testing.T) {
 	committee.Pubkeys[0] = missedKey[:]
 	bits[0] &^= 1
 	require.NoError(t, base.SetCurrentSyncCommittee(committee))
-	for _, cap := range []uint64{0, 64} {
+	for _, rewardCap := range []uint64{0, 64} {
 		st := base.Copy()
 		st.SetEmissionPool(0, 12)
-		st.SetEpochRewardCap(cap)
+		st.SetEpochRewardCap(rewardCap)
 		_, earned, err := altair.ProcessSyncAggregateNoVerifySig(ctx, st, &qrysmpb.SyncAggregate{SyncCommitteeBits: bits})
 		require.NoError(t, err)
 		require.Equal(t, uint64(0), st.Balances()[missed])
 		// The first penalty credits just 100 shor. At cap 64 each vote
 		// pays 9 to the participant and 1 to the proposer until exhausted.
 		var paid uint64
-		if cap > 0 {
+		if rewardCap > 0 {
 			paid = 100
 		}
 		require.Equal(t, paid/10, earned)
 		require.Equal(t, cfg.MaxEffectiveBalance+paid, st.Balances()[proposer])
 		require.Equal(t, 100-paid, st.EmissionRemaining())
 		require.Equal(t, uint64(12), st.EmissionRemainder())
-		require.Equal(t, cap, st.EpochRewardCap())
+		require.Equal(t, rewardCap, st.EpochRewardCap())
 	}
 }
 
