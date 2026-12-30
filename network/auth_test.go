@@ -13,7 +13,7 @@ import (
 )
 
 func TestJWTAuthTransport(t *testing.T) {
-	secret := bytesutil.PadTo([]byte("foo"), 32)
+	secret := bytesutil.PadTo([]byte("foo"), 64)
 	authTransport := &jwtTransport{
 		underlyingTransport: http.DefaultTransport,
 		jwtSecret:           secret,
@@ -29,11 +29,8 @@ func TestJWTAuthTransport(t *testing.T) {
 		require.Equal(t, 2, len(splitToken))
 		reqToken = strings.TrimSpace(splitToken[1])
 		token, err := jwt.Parse(reqToken, func(token *jwt.Token) (any, error) {
-			// We should be doing HMAC signing.
-			_, ok := token.Method.(*jwt.SigningMethodHMAC)
-			require.Equal(t, true, ok)
 			return secret, nil
-		})
+		}, jwt.WithValidMethods([]string{"HS512"}))
 		require.NoError(t, err)
 		require.Equal(t, true, token.Valid)
 		claims, ok := token.Claims.(jwt.MapClaims)
@@ -50,4 +47,13 @@ func TestJWTAuthTransport(t *testing.T) {
 	defer srv.Close()
 	_, err := client.Get(srv.URL)
 	require.NoError(t, err)
+}
+
+func TestSetJWTRejectsInvalidSecret(t *testing.T) {
+	for _, size := range []int{0, 32, 63, 65} {
+		headers := make(http.Header)
+		err := setJWT(headers, make([]byte, size))
+		require.ErrorContains(t, "64 bytes", err)
+		require.Equal(t, "", headers.Get("Authorization"))
+	}
 }

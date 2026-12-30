@@ -1,7 +1,8 @@
 package jwt
 
 import (
-	"errors"
+	"crypto/sha512"
+	"io"
 	"path/filepath"
 
 	"github.com/sirupsen/logrus"
@@ -18,8 +19,8 @@ const (
 
 var Commands = &cli.Command{
 	Name:        "generate-auth-secret",
-	Usage:       "creates a random, 32 byte hex string in a plaintext file to be used for authenticating JSON-RPC requests. If no --output-file flag is defined, the file will be created in the current working directory",
-	Description: `creates a random, 32 byte hex string in a plaintext file to be used for authenticating JSON-RPC requests. If no --output-file flag is defined, the file will be created in the current working directory`,
+	Usage:       "Create a random 64-byte HS512 secret for QRL Engine API authentication",
+	Description: "Writes 128 hexadecimal digits with a 0x prefix to --output-file or jwt.hex in the current directory.",
 	Flags: cmd.WrapFlags([]cli.Flag{
 		cmd.JwtOutputFileFlag,
 	}),
@@ -64,13 +65,9 @@ func generateAuthSecretInFile(c *cli.Context) error {
 }
 
 func generateRandomHexString() (string, error) {
-	secret := make([]byte, 32)
-	randGen := rand.NewGenerator()
-	n, err := randGen.Read(secret)
-	if err != nil {
+	secret := make([]byte, sha512.Size)
+	if _, err := io.ReadFull(rand.NewGenerator(), secret); err != nil {
 		return "", err
-	} else if n <= 0 {
-		return "", errors.New("rand: unexpected length")
 	}
 	return hexutil.Encode(secret), nil
 }

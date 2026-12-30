@@ -108,8 +108,10 @@ func New(opts ...Option) (*Builder, error) {
 		return nil, errors.New("must provide a destination address for request proxying")
 	}
 	endpoint := network.HttpEndpoint(p.cfg.destinationUrl.String())
-	endpoint.Auth.Method = authorization.Bearer
-	endpoint.Auth.Value = p.cfg.secret
+	if p.cfg.secret != "" {
+		endpoint.Auth.Method = authorization.Bearer
+		endpoint.Auth.Value = p.cfg.secret
+	}
 	execClient, err := network.NewExecutionRPCClient(context.Background(), endpoint, nil)
 	if err != nil {
 		return nil, err

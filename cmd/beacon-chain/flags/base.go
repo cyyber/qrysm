@@ -48,16 +48,10 @@ var (
 		Usage: "A comma separated list of key value pairs to pass as HTTP headers for all execution " +
 			"client calls. Example: --execution-headers=key1=value1,key2=value2",
 	}
-	// ExecutionJWTSecretFlag provides a path to a file containing a hex-encoded string representing a 32 byte secret
-	// used to authenticate with an execution node via HTTP. This is required if using an HTTP connection, otherwise all requests
-	// to execution nodes for consensus-related calls will fail. This is not required if using an IPC connection.
+	// ExecutionJWTSecretFlag points to the shared QRL Engine API secret.
 	ExecutionJWTSecretFlag = &cli.StringFlag{
-		Name: "jwt-secret",
-		Usage: "REQUIRED if connecting to an execution node via HTTP. Provides a path to a file containing " +
-			"a hex-encoded string representing a 32 byte secret used for authentication with an execution node via " +
-			"HTTP. If this is not set, all requests to execution nodes via HTTP for consensus-related calls will " +
-			"fail, which will prevent your validators from performing their duties. " +
-			"This is not required if using an IPC connection.",
+		Name:  "jwt-secret",
+		Usage: "Path to the hex-encoded 64-byte HS512 secret shared with gqrl. Required for authenticated Engine API requests over HTTP or HTTPS. IPC needs no JWT.",
 		Value: "",
 	}
 	// DepositContractFlag defines a flag for the deposit contract address.

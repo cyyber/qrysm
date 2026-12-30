@@ -25,7 +25,6 @@ go_test(
     embed = [":execution"],
     deps = [
         "//cmd/beacon-chain/flags",
-        "//encoding/bytesutil",
         "//io/file",
         "//testing/assert",
         "//testing/require",

@@ -1075,3 +1075,17 @@ func TestService_migrateOldDepositTree_RootValidation(t *testing.T) {
 		})
 	}
 }
+
+func TestWithHttpEndpointAndJWTSecret(t *testing.T) {
+	const endpoint = "http://127.0.0.1:8551"
+	srv := &Service{cfg: &config{}}
+	require.NoError(t, WithHttpEndpointAndJWTSecret(endpoint, nil)(srv))
+	for _, size := range []int{32, 63, 65} {
+		err := WithHttpEndpointAndJWTSecret(endpoint, make([]byte, size))(srv)
+		require.ErrorContains(t, "64 bytes", err)
+	}
+	require.Equal(t, "", srv.cfg.currHttpEndpoint.Auth.Value)
+	secret := strings.Repeat("x", 64)
+	require.NoError(t, WithHttpEndpointAndJWTSecret(endpoint, []byte(secret))(srv))
+	require.Equal(t, secret, srv.cfg.currHttpEndpoint.Auth.Value)
+}

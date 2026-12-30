@@ -14,6 +14,7 @@ import (
 )
 
 func Test_generateJWTSecret(t *testing.T) {
+	t.Chdir(t.TempDir())
 	t.Run("command should be available", func(t *testing.T) {
 		generateJwtCommand := Commands
 		require.Equal(t, true, generateJwtCommand.Name == "generate-auth-secret")
@@ -82,5 +83,5 @@ func checkAuthFileIntegrity(t testing.TB, fPath string) {
 	require.NoError(t, err)
 	decoded, err := hexutil.Decode(string(enc))
 	require.NoError(t, err)
-	require.Equal(t, 32, len(decoded))
+	require.Equal(t, 64, len(decoded))
 }

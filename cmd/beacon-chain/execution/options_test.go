@@ -1,14 +1,13 @@
 package execution
 
 import (
+	"bytes"
 	"flag"
-	"fmt"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/theQRL/qrysm/cmd/beacon-chain/flags"
-	"github.com/theQRL/qrysm/encoding/bytesutil"
 	"github.com/theQRL/qrysm/io/file"
 	"github.com/theQRL/qrysm/testing/assert"
 	"github.com/theQRL/qrysm/testing/require"
@@ -54,54 +53,38 @@ func Test_parseJWTSecretFromFile(t *testing.T) {
 		_, err := parseJWTSecretFromFile(ctx)
 		require.ErrorContains(t, "cannot be empty", err)
 	})
-	t.Run("less than 32 bytes", func(t *testing.T) {
-		app := cli.App{}
-		set := flag.NewFlagSet("test", 0)
-		fullPath := filepath.Join(t.TempDir(), "foohex")
-		secret := bytesutil.PadTo([]byte("foo"), 31)
-		hexData := fmt.Sprintf("%#x", secret)
-		require.NoError(t, file.WriteFile(fullPath, []byte(hexData)))
-		set.String(flags.ExecutionJWTSecretFlag.Name, fullPath, "")
-		ctx := cli.NewContext(&app, set, nil)
-		_, err := parseJWTSecretFromFile(ctx)
-		require.ErrorContains(t, "should be a hex string of 32 bytes", err)
-	})
-	t.Run("more than 32 bytes", func(t *testing.T) {
-		app := cli.App{}
-		set := flag.NewFlagSet("test", 0)
-		fullPath := filepath.Join(t.TempDir(), "foohex")
-		secret := bytesutil.PadTo([]byte("foo"), 33)
-		hexData := fmt.Sprintf("%#x", secret)
-		require.NoError(t, file.WriteFile(fullPath, []byte(hexData)))
-		set.String(flags.ExecutionJWTSecretFlag.Name, fullPath, "")
-		ctx := cli.NewContext(&app, set, nil)
-		_, err := parseJWTSecretFromFile(ctx)
-		require.ErrorContains(t, "should be a hex string of 32 bytes", err)
-	})
-	t.Run("bad data", func(t *testing.T) {
-		app := cli.App{}
-		set := flag.NewFlagSet("test", 0)
-		fullPath := filepath.Join(t.TempDir(), "foohex")
-		secret := []byte("foo")
-		require.NoError(t, file.WriteFile(fullPath, secret))
-		set.String(flags.ExecutionJWTSecretFlag.Name, fullPath, "")
-		ctx := cli.NewContext(&app, set, nil)
-		_, err := parseJWTSecretFromFile(ctx)
-		require.ErrorContains(t, "invalid byte", err)
-	})
-	t.Run("correct format", func(t *testing.T) {
-		app := cli.App{}
-		set := flag.NewFlagSet("test", 0)
-		fullPath := filepath.Join(t.TempDir(), "foohex")
-		secret := bytesutil.ToBytes32([]byte("foo"))
-		secretHex := fmt.Sprintf("%#x", secret)
-		require.NoError(t, file.WriteFile(fullPath, []byte(secretHex)))
-		set.String(flags.ExecutionJWTSecretFlag.Name, fullPath, "")
-		ctx := cli.NewContext(&app, set, nil)
-		got, err := parseJWTSecretFromFile(ctx)
-		require.NoError(t, err)
-		require.DeepEqual(t, secret[:], got)
-	})
+	for _, tt := range []struct {
+		name    string
+		data    string
+		wantErr string
+	}{
+		{"old 32-byte key", strings.Repeat("aa", 32), "128 hexadecimal digits"},
+		{"short key", strings.Repeat("aa", 63), "128 hexadecimal digits"},
+		{"long key", strings.Repeat("aa", 65), "128 hexadecimal digits"},
+		{"odd length", strings.Repeat("a", 127), "128 hexadecimal digits"},
+		{"invalid digit", strings.Repeat("a", 127) + "z", "invalid hexadecimal digits"},
+		{"trailing data", strings.Repeat("aa", 64) + "zz", "128 hexadecimal digits"},
+		{"bare", strings.Repeat("ab", 64), ""},
+		{"prefixed", "0x" + strings.Repeat("ab", 64), ""},
+		{"uppercase and whitespace", " \t0X" + strings.Repeat("AB", 64) + "\r\n", ""},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			fullPath := filepath.Join(t.TempDir(), "jwt.hex")
+			require.NoError(t, file.WriteFile(fullPath, []byte(tt.data)))
+			set := flag.NewFlagSet("test", 0)
+			set.String(flags.ExecutionJWTSecretFlag.Name, fullPath, "")
+			got, err := parseJWTSecretFromFile(cli.NewContext(&cli.App{}, set, nil))
+			if tt.wantErr != "" {
+				require.ErrorContains(t, tt.wantErr, err)
+				if got != nil {
+					t.Fatal("returned a partial secret")
+				}
+				return
+			}
+			require.NoError(t, err)
+			require.DeepEqual(t, bytes.Repeat([]byte{0xab}, 64), got)
+		})
+	}
 }
 
 func TestExecutionChainPreregistration_EmptyWeb3Provider(t *testing.T) {

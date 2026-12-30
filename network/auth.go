@@ -1,7 +1,10 @@
 package network
 
 import (
+	"crypto/sha512"
+	"encoding/hex"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/golang-jwt/jwt/v4"
@@ -11,16 +14,34 @@ import (
 // DefaultRPCHTTPTimeout for HTTP requests via an RPC connection to an execution node.
 const DefaultRPCHTTPTimeout = time.Second * 30
 
-// This creates a custom HTTP transport which we can attach to our HTTP client
-// in order to inject JWT auth strings into our HTTP request headers. Authentication
-// is required when interacting with an Ethereum engine API server via HTTP, and JWT
-// is chosen as the scheme of choice.
-// For more details on the requirements of authentication when using the engine API, see
-// the specification here: https://github.com/ethereum/execution-apis/blob/main/src/engine/authentication.md
-//
-// To use this transport, initialize a new &http.Client{} from the standard library
-// and set the Transport field to &jwtTransport{} with values
-// http.DefaultTransport and a JWT secret.
+// ParseJWTSecret decodes a hex-encoded 64-byte QRL Engine API secret.
+func ParseJWTSecret(input string) ([]byte, error) {
+	data := strings.TrimSpace(input)
+	if data == "" {
+		return nil, errors.New("JWT secret cannot be empty")
+	}
+	if strings.HasPrefix(data, "0x") || strings.HasPrefix(data, "0X") {
+		data = data[2:]
+	}
+	if len(data) != 2*sha512.Size {
+		return nil, errors.New("HS512 JWT secret must contain exactly 128 hexadecimal digits")
+	}
+	secret, err := hex.DecodeString(data)
+	if err != nil {
+		return nil, errors.New("HS512 JWT secret contains invalid hexadecimal digits")
+	}
+	return secret, nil
+}
+
+// ValidateJWTSecret checks a decoded HS512 key before it is used to sign Engine API requests.
+func ValidateJWTSecret(secret []byte) error {
+	if len(secret) != sha512.Size {
+		return errors.New("HS512 JWT secret must be exactly 64 bytes")
+	}
+	return nil
+}
+
+// jwtTransport signs outgoing QRL Engine API requests with HS512 when configured.
 type jwtTransport struct {
 	underlyingTransport http.RoundTripper
 	jwtSecret           []byte
@@ -49,10 +70,10 @@ func (t *jwtTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 }
 
 func setJWT(headers http.Header, secret []byte) error {
-	token := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
-		// Required claim for engine API auth. "iat" stands for issued at
-		// and it must be a unix timestamp that is +/- 5 seconds from the current
-		// timestamp at the moment the server verifies this value.
+	if err := ValidateJWTSecret(secret); err != nil {
+		return err
+	}
+	token := jwt.NewWithClaims(jwt.SigningMethodHS512, jwt.MapClaims{
 		"iat": time.Now().Unix(),
 	})
 	tokenString, err := token.SignedString(secret)

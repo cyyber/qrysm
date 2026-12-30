@@ -269,9 +269,18 @@ func TestExecutionRPCIPC(t *testing.T) {
 }
 
 func TestExecutionHTTPClientForbidsRemotePlaintext(t *testing.T) {
-	for _, client := range []*http.Client{Endpoint{}.HttpClient(), NewHttpClientWithSecret("secret")} {
+	for _, client := range []*http.Client{Endpoint{}.HttpClient(), NewHttpClientWithSecret(strings.Repeat("x", 64))} {
 		_, err := client.Get("http://engine.example:8551")
 		require.ErrorContains(t, "requires post-quantum HTTPS", err)
+	}
+}
+
+func TestExecutionRPCRejectsInvalidJWTSecret(t *testing.T) {
+	for _, size := range []int{0, 32, 63, 65} {
+		endpoint := HttpEndpoint("http://127.0.0.1:8551")
+		endpoint.Auth = AuthorizationData{Method: authorization.Bearer, Value: strings.Repeat("x", size)}
+		_, err := NewExecutionRPCClient(t.Context(), endpoint, nil)
+		require.ErrorContains(t, "64 bytes", err)
 	}
 }
 
@@ -283,7 +292,7 @@ func TestExecutionRPCForbidsRedirect(t *testing.T) {
 	source := httptest.NewServer(http.RedirectHandler(target.URL, http.StatusTemporaryRedirect))
 	defer source.Close()
 	endpoint := HttpEndpoint(source.URL)
-	endpoint.Auth = AuthorizationData{Method: authorization.Bearer, Value: strings.Repeat("x", 32)}
+	endpoint.Auth = AuthorizationData{Method: authorization.Bearer, Value: strings.Repeat("x", 64)}
 	client, err := NewExecutionRPCClient(t.Context(), endpoint, nil)
 	require.NoError(t, err)
 	defer client.Close()
@@ -306,7 +315,7 @@ func TestExecutionRPCTLS(t *testing.T) {
 	der, err := x509.CreateCertificate(rand.Reader, cert, cert, key.Public(), key)
 	require.NoError(t, err)
 	pqCert := []tls.Certificate{{Certificate: [][]byte{der}, PrivateKey: key}}
-	secret := bytes.Repeat([]byte{0x5a}, 32)
+	secret := bytes.Repeat([]byte{0x5a}, 64)
 	for _, test := range []struct {
 		name   string
 		certs  []tls.Certificate
@@ -331,7 +340,7 @@ func TestExecutionRPCTLS(t *testing.T) {
 				}
 				token, err := jwt.Parse(strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "), func(*jwt.Token) (any, error) {
 					return secret, nil
-				}, jwt.WithValidMethods([]string{"HS256"}))
+				}, jwt.WithValidMethods([]string{"HS512"}))
 				if err != nil || !token.Valid || r.Header.Get("X-Test") != "ok" {
 					t.Error("missing or invalid Engine headers")
 				}

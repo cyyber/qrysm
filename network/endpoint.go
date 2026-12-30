@@ -223,6 +223,9 @@ func NewExecutionRPCClient(ctx context.Context, endpoint Endpoint, headers http.
 		opts := []rpc.ClientOption{rpc.WithHTTPClient(endpoint.executionClient()), rpc.WithHeaders(headers)}
 		if endpoint.Auth.Method == authorization.Bearer {
 			secret := []byte(endpoint.Auth.Value)
+			if err := ValidateJWTSecret(secret); err != nil {
+				return nil, err
+			}
 			opts = append(opts, rpc.WithHTTPAuth(func(h http.Header) error {
 				return setJWT(h, secret)
 			}))

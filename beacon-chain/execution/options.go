@@ -30,6 +30,9 @@ func WithHttpEndpointAndJWTSecret(endpointString string, secret []byte) Option {
 		if len(secret) == 0 {
 			return nil
 		}
+		if err := network.ValidateJWTSecret(secret); err != nil {
+			return err
+		}
 		// Overwrite authorization type for all endpoints to be of a bearer type.
 		hEndpoint := network.HttpEndpoint(endpointString)
 		hEndpoint.Auth.Method = authorization.Bearer

@@ -260,10 +260,10 @@ var (
 		Usage: "Specifies the timeout value for API requests in seconds",
 		Value: 120,
 	}
-	// JwtOutputFileFlag specifies the JWT file path that gets generated into when invoked by generate-jwt-secret.
+	// JwtOutputFileFlag specifies the JWT file path that gets generated into when invoked by generate-auth-secret.
 	JwtOutputFileFlag = &cli.StringFlag{
 		Name:    "output-file",
-		Usage:   "Target file path for outputting a generated JWT secret to be used for JSON-RPC authentication",
+		Usage:   "Output file for the generated 64-byte HS512 Engine API secret",
 		Aliases: []string{"o"},
 	}
 )

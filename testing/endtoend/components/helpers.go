@@ -2,14 +2,11 @@ package components
 
 import (
 	"context"
-	"encoding/hex"
-	"fmt"
-	"strings"
 	"time"
 
-	"github.com/pkg/errors"
 	"github.com/theQRL/go-qrl/qrlclient"
 	"github.com/theQRL/qrysm/io/file"
+	"github.com/theQRL/qrysm/network"
 	e2etypes "github.com/theQRL/qrysm/testing/endtoend/types"
 )
 
@@ -57,16 +54,5 @@ func parseJWTSecretFromFile(jwtSecretFile string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	strData := strings.TrimSpace(string(enc))
-	if len(strData) == 0 {
-		return nil, fmt.Errorf("provided JWT secret in file %s cannot be empty", jwtSecretFile)
-	}
-	secret, err := hex.DecodeString(strings.TrimPrefix(strData, "0x"))
-	if err != nil {
-		return nil, err
-	}
-	if len(secret) < 32 {
-		return nil, errors.New("provided JWT secret should be a hex string of at least 32 bytes")
-	}
-	return secret, nil
+	return network.ParseJWTSecret(string(enc))
 }

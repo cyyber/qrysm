@@ -6,6 +6,7 @@ import (
 
 	"github.com/pkg/errors"
 	"github.com/sirupsen/logrus"
+	"github.com/theQRL/qrysm/network"
 )
 
 type config struct {
@@ -73,6 +74,11 @@ func WithLogFile(f *os.File) Option {
 // connections for our proxy.
 func WithJwtSecret(secret string) Option {
 	return func(p *Proxy) error {
+		if secret != "" {
+			if err := network.ValidateJWTSecret([]byte(secret)); err != nil {
+				return err
+			}
+		}
 		p.cfg.secret = secret
 		return nil
 	}
