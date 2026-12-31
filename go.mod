@@ -261,3 +261,7 @@ replace github.com/json-iterator/go => github.com/prestonvanloon/go v1.1.7-0.201
 
 // See https://github.com/prysmaticlabs/grpc-gateway/issues/2
 replace github.com/grpc-ecosystem/grpc-gateway/v2 => github.com/theQRL/grpc-gateway/v2 v2.0.0-20250214142603-49067762c97f
+
+// Use the SHA3-512 execution and ABI rules until the matching revision is
+// available from theQRL/go-qrl. Then update the requirement and drop this override.
+replace github.com/theQRL/go-qrl => github.com/cyyber/go-qrl v0.3.2-0.20261231125030-5f1b1ead4bd0

@@ -62,7 +62,6 @@ go_library(
         "@com_github_theqrl_go_qrl//common",
         "@com_github_theqrl_go_qrl//common/hexutil",
         "@com_github_theqrl_go_qrl//core/types",
-        "@com_github_theqrl_go_qrl//crypto",
         "@com_github_theqrl_go_qrl//qrlclient",
         "@com_github_theqrl_go_qrl//rpc",
         "@io_k8s_client_go//tools/cache",

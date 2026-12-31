@@ -54,7 +54,7 @@ type stateRoot struct {
 }
 
 // parseQuotedRoot returns the quoted value that follows pattern in a VM's output. The state
-// root is a 64-byte Keccak-512 digest; its width is read from the output, not assumed.
+// root is a 64-byte SHA3-512 digest; its width is read from the output, not assumed.
 func parseQuotedRoot(name string, data, pattern []byte) (string, error) {
 	idx := bytes.Index(data, pattern)
 	if idx == -1 {

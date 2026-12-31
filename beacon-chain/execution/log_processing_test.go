@@ -316,7 +316,7 @@ func TestProcessDepositLog_OK(t *testing.T) {
 }
 
 // The topic ProcessLog matches on has to be the one the deposit contract's ABI gives the event:
-// the Keccak-512 hash of the event signature, all 64 bytes of it.
+// the SHA3-512 hash of the event signature, all 64 bytes of it.
 func TestDepositEventSignature_MatchesContractABI(t *testing.T) {
 	contractABI, err := abi.JSON(strings.NewReader(contracts.DepositContractABI))
 	require.NoError(t, err)
@@ -325,8 +325,8 @@ func TestDepositEventSignature_MatchesContractABI(t *testing.T) {
 	require.Equal(t, "DepositEvent(bytes,bytes,bytes,bytes,bytes,bytes)", event.Sig)
 	require.Equal(t, common.Hash512ToLogTopic(event.ID), depositEventSignature)
 	require.Equal(t,
-		"0x800f7cc41c3261bf3f1505fe8812a071b124dd21485be7db2bbea03e447a864f"+
-			"2ecd1e3e74263dc6ab083563bc114438f1e27647556b72ba7bad1f7b0a59c652",
+		"0x9b8a327637462e29dfca78d3b0dc72b385c4de82a9c6ce3de3ee7040727de5ae"+
+			"c4d6c6034ea8594c8b28dbc7cb9d80ffad566cafe9068040f6c303bf9448476c",
 		fmt.Sprintf("%#x", depositEventSignature[:]))
 }
 

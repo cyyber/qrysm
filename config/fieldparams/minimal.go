@@ -22,8 +22,8 @@ const (
 	MaxValidatorsPerCommittee             = 32            // Compiled SSZ limit for attestation bits, indices, and signatures.
 	RootLength                            = 64            // RootLength defines the byte length of a Merkle root.
 	GraffitiLength                        = 32            // GraffitiLength defines the byte length of the graffiti of a block.
-	ExecutionRootLength                   = 64            // ExecutionRootLength defines the byte length of an execution-layer Keccak-512 root (payload state root and receipts root).
-	ExecutionBlockHashLength              = 64            // ExecutionBlockHashLength defines the byte length of an execution-layer Keccak-512 block hash (payload block hash and parent hash, deposit vote block hash).
+	ExecutionRootLength                   = 64            // ExecutionRootLength defines the byte length of an execution-layer SHA3-512 root (payload state root and receipts root).
+	ExecutionBlockHashLength              = 64            // ExecutionBlockHashLength defines the byte length of an execution-layer SHA3-512 block hash (payload block hash and parent hash, deposit vote block hash).
 	RandaoRevealLength                    = 64            // RandaoRevealLength defines the byte length of a RANDAO hash-onion reveal.
 	RandaoCommitmentLength                = 64            // RandaoCommitmentLength defines the byte length of a RANDAO hash-onion commitment.
 	RandaoMixLength                       = 64            // RandaoMixLength defines the byte length of a RANDAO mix, which is also the execution payload's prev_randao.

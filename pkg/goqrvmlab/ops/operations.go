@@ -94,6 +94,7 @@ const (
 
 	KECCAK256 = OpCode(0x20)
 	KECCAK512 = OpCode(0x21)
+	SHA3_512  = OpCode(0x22)
 )
 
 // 0x30 range - closure state.
@@ -368,6 +369,7 @@ var opCodeInfo = map[OpCode]opInfo{
 	// 0x20 range - crypto.
 	KECCAK256: {"KECCAK256", []string{"offset", "size"}, []string{"keccak256(mem[offset:offset+size])"}},
 	KECCAK512: {"KECCAK512", []string{"offset", "size"}, []string{"keccak512(mem[offset:offset+size])"}},
+	SHA3_512:  {"SHA3_512", []string{"offset", "size"}, []string{"sha3_512(mem[offset:offset+size])"}},
 	// 0x30 range - closure state.
 	ADDRESS:      {"ADDRESS", nil, []string{"address of current context"}},
 	BALANCE:      {"BALANCE", []string{"address"}, []string{"balance of address"}},
@@ -565,7 +567,7 @@ func (op OpCode) ExpandsMem() bool {
 		return false
 	}
 	switch op {
-	case KECCAK256, KECCAK512, CALLDATALOAD, CALLDATASIZE, CALLDATACOPY, CODECOPY,
+	case KECCAK256, KECCAK512, SHA3_512, CALLDATALOAD, CALLDATASIZE, CALLDATACOPY, CODECOPY,
 		EXTCODECOPY, RETURNDATACOPY,
 		MLOAD, MSTORE, MSTORE8, MCOPY, LOG0, LOG1, LOG2, LOG3, LOG4,
 		CREATE, CALL, DELEGATECALL, STATICCALL, RETURN, REVERT, CREATE2:
