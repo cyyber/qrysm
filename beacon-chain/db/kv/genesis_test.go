@@ -262,8 +262,8 @@ func TestLoadGenesisFromFile(t *testing.T) {
 	// then set up a new config, which uses the real mainnet schedule, and activate it
 	cfg.ConfigName = "genesis-test"
 	cfg.GenesisSupplyPlanck = "5120000000000000000000000"
-	cfg.ExecutionGenesisHash = "0x707fd46eb6ee6a8932dd0a59d3d3a81ccc15e6e1568e7e1537fa4f2b7d50d77cec0b3ac63392294e559a37b06d9523a08e10545b3688b3870b82869454434700"
-	cfg.BeaconGenesisRoot = "0x8313083d5e9e22d2b4433c08f1a1fc3442802dc3d843696fc19ad34a707526e46d8c5a9ab8091aa86f85f0244a0421d29723d650a8756994c6c632d4dcde6fe8"
+	cfg.ExecutionGenesisHash = "0xed3583339ccf22d2dfa02f7e747dd1bb8dbdd2a41c46b71830d43a140a603458cc274a1a70a1b70e7edda78161009f2298839005b065aacadb90b34a30fe47f5"
+	cfg.BeaconGenesisRoot = "0x4e4dd67e376dc337d96f79a298d300311eff185f8463cf59fd3e2d6ecba66b3e6031b06061093cebbad178b76e044608f81bcb44eaacf350f60f42b10b70ee51"
 	undo2, err := params.SetActiveWithUndo(cfg)
 	require.NoError(t, err)
 	defer func() {

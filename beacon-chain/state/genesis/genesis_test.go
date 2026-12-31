@@ -54,6 +54,8 @@ func TestGenesisState(t *testing.T) {
 // The embedded fixture retains the original 128 validators and genesis time.
 // Its synthetic execution counterpart contains only the unfunded deposit
 // contract. It is independent of a production network's final allocation.
+// Rebuild both this fixture and the DB test's raw SSZ with NewPreminedGenesis
+// and WithDepositData to preserve the validators' original RANDAO commitments.
 func TestEmbeddedGenesisSupply(t *testing.T) {
 	params.SetupTestConfigCleanup(t)
 	cfg := params.MainnetConfig().Copy()
@@ -80,5 +82,5 @@ func TestEmbeddedGenesisSupply(t *testing.T) {
 	fresh, err := st.ToProto().(*qrysmpb.BeaconStateZond).HashTreeRoot()
 	require.NoError(t, err)
 	require.Equal(t, fresh, root)
-	require.Equal(t, "0x8313083d5e9e22d2b4433c08f1a1fc3442802dc3d843696fc19ad34a707526e46d8c5a9ab8091aa86f85f0244a0421d29723d650a8756994c6c632d4dcde6fe8", fmt.Sprintf("%#x", root))
+	require.Equal(t, "0x4e4dd67e376dc337d96f79a298d300311eff185f8463cf59fd3e2d6ecba66b3e6031b06061093cebbad178b76e044608f81bcb44eaacf350f60f42b10b70ee51", fmt.Sprintf("%#x", root))
 }
