@@ -620,15 +620,15 @@ func TestUpdateDuties_RefreshesWhenDependentRootsChange(t *testing.T) {
 		current:  []byte("new-current-root"),
 	}
 	resp := &qrysmpb.DutiesResponse{
-		CurrentEpochDuties: []*qrysmpb.DutiesResponse_Duty{{AggregatorSelectionSeed: bytes.Repeat([]byte{2}, 32)}},
-		NextEpochDuties:    []*qrysmpb.DutiesResponse_Duty{{AggregatorSelectionSeed: bytes.Repeat([]byte{3}, 32)}},
+		CurrentEpochDuties: []*qrysmpb.DutiesResponse_Duty{{AggregatorSelectionSeed: bytes.Repeat([]byte{2}, 64)}},
+		NextEpochDuties:    []*qrysmpb.DutiesResponse_Duty{{AggregatorSelectionSeed: bytes.Repeat([]byte{3}, 64)}},
 	}
 	v := validator{
 		keyManager:                newMockKeymanager(t, randKeypair(t)),
 		validatorClient:           client,
 		dutyDependentRootProvider: expectedRoots,
 		duties: &qrysmpb.DutiesResponse{
-			CurrentEpochDuties: []*qrysmpb.DutiesResponse_Duty{{CommitteeIndex: 1, AggregatorSelectionSeed: bytes.Repeat([]byte{1}, 32)}},
+			CurrentEpochDuties: []*qrysmpb.DutiesResponse_Duty{{CommitteeIndex: 1, AggregatorSelectionSeed: bytes.Repeat([]byte{1}, 64)}},
 		},
 		previousDutyDependentRoot: []byte("old-previous-root"),
 		currentDutyDependentRoot:  []byte("old-current-root"),
@@ -653,8 +653,8 @@ func TestUpdateDuties_RefreshesWhenDependentRootsChange(t *testing.T) {
 	util.WaitTimeout(&wg, 2*time.Second)
 	assert.DeepEqual(t, expectedRoots.previous, v.previousDutyDependentRoot)
 	assert.DeepEqual(t, expectedRoots.current, v.currentDutyDependentRoot)
-	assert.DeepEqual(t, bytes.Repeat([]byte{2}, 32), v.duties.CurrentEpochDuties[0].AggregatorSelectionSeed)
-	assert.DeepEqual(t, bytes.Repeat([]byte{3}, 32), v.duties.NextEpochDuties[0].AggregatorSelectionSeed)
+	assert.DeepEqual(t, bytes.Repeat([]byte{2}, 64), v.duties.CurrentEpochDuties[0].AggregatorSelectionSeed)
+	assert.DeepEqual(t, bytes.Repeat([]byte{3}, 64), v.duties.NextEpochDuties[0].AggregatorSelectionSeed)
 }
 
 func TestUpdateDuties_RefreshesWhenDependentRootsNotYetCached(t *testing.T) {
@@ -909,7 +909,7 @@ func TestRolesAt_OK(t *testing.T) {
 			{
 				CommitteeIndex:          1,
 				Committee:               []primitives.ValidatorIndex{0},
-				AggregatorSelectionSeed: make([]byte, 32),
+				AggregatorSelectionSeed: make([]byte, 64),
 				AttesterSlot:            1,
 				PublicKey:               validatorKey.PublicKey().Marshal(),
 				IsSyncCommittee:         true,
@@ -919,7 +919,7 @@ func TestRolesAt_OK(t *testing.T) {
 			{
 				CommitteeIndex:          1,
 				Committee:               []primitives.ValidatorIndex{0},
-				AggregatorSelectionSeed: make([]byte, 32),
+				AggregatorSelectionSeed: make([]byte, 64),
 				AttesterSlot:            1,
 				PublicKey:               validatorKey.PublicKey().Marshal(),
 				IsSyncCommittee:         true,
@@ -948,7 +948,7 @@ func TestRolesAt_OK(t *testing.T) {
 			{
 				CommitteeIndex:          1,
 				Committee:               []primitives.ValidatorIndex{0},
-				AggregatorSelectionSeed: make([]byte, 32),
+				AggregatorSelectionSeed: make([]byte, 64),
 				AttesterSlot:            1,
 				PublicKey:               validatorKey.PublicKey().Marshal(),
 				IsSyncCommittee:         false,
@@ -958,7 +958,7 @@ func TestRolesAt_OK(t *testing.T) {
 			{
 				CommitteeIndex:          1,
 				Committee:               []primitives.ValidatorIndex{0},
-				AggregatorSelectionSeed: make([]byte, 32),
+				AggregatorSelectionSeed: make([]byte, 64),
 				AttesterSlot:            1,
 				PublicKey:               validatorKey.PublicKey().Marshal(),
 				IsSyncCommittee:         true,
@@ -988,7 +988,7 @@ func TestRolesAt_DoesNotAssignProposer_Slot0(t *testing.T) {
 			{
 				CommitteeIndex:          1,
 				Committee:               []primitives.ValidatorIndex{0},
-				AggregatorSelectionSeed: make([]byte, 32),
+				AggregatorSelectionSeed: make([]byte, 64),
 				AttesterSlot:            0,
 				ProposerSlots:           []primitives.Slot{0},
 				PublicKey:               validatorKey.PublicKey().Marshal(),
@@ -1457,7 +1457,7 @@ func TestIsSyncCommitteeAggregator_OK(t *testing.T) {
 		},
 	).Return(&qrysmpb.SyncSubcommitteeIndexResponse{}, nil /*err*/)
 
-	aggregator, err := v.isSyncCommitteeAggregator(context.Background(), slot, &qrysmpb.DutiesResponse_Duty{PublicKey: pubKey, AggregatorSelectionSeed: make([]byte, 32)})
+	aggregator, err := v.isSyncCommitteeAggregator(context.Background(), slot, &qrysmpb.DutiesResponse_Duty{PublicKey: pubKey, AggregatorSelectionSeed: make([]byte, 64)})
 	require.NoError(t, err)
 	require.Equal(t, false, aggregator)
 
@@ -1473,7 +1473,7 @@ func TestIsSyncCommitteeAggregator_OK(t *testing.T) {
 		},
 	).Return(&qrysmpb.SyncSubcommitteeIndexResponse{Indices: []primitives.CommitteeIndex{0}}, nil /*err*/)
 
-	aggregator, err = v.isSyncCommitteeAggregator(context.Background(), slot, &qrysmpb.DutiesResponse_Duty{PublicKey: pubKey, AggregatorSelectionSeed: make([]byte, 32)})
+	aggregator, err = v.isSyncCommitteeAggregator(context.Background(), slot, &qrysmpb.DutiesResponse_Duty{PublicKey: pubKey, AggregatorSelectionSeed: make([]byte, 64)})
 	require.NoError(t, err)
 	require.Equal(t, true, aggregator)
 }

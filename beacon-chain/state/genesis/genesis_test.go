@@ -51,11 +51,11 @@ func TestGenesisState(t *testing.T) {
 	}
 }
 
-// The embedded fixture retains the original 128 validators and genesis time.
+// The embedded fixture uses 128 deterministic SHAKE256 interop validators.
 // Its synthetic execution counterpart contains only the unfunded deposit
 // contract. It is independent of a production network's final allocation.
 // Rebuild both this fixture and the DB test's raw SSZ with NewPreminedGenesis
-// and WithDepositData to preserve the validators' original RANDAO commitments.
+// at timestamp 1606824000, using the execution genesis below.
 func TestEmbeddedGenesisSupply(t *testing.T) {
 	params.SetupTestConfigCleanup(t)
 	cfg := params.MainnetConfig().Copy()
@@ -74,6 +74,11 @@ func TestEmbeddedGenesisSupply(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, interop.VerifyPreminedGenesis(st, execution))
 	require.Equal(t, 128, st.NumValidators())
+	_, pubkeys, err := interop.DeterministicallyGenerateKeys(0, 128)
+	require.NoError(t, err)
+	for i, v := range st.Validators() {
+		require.DeepEqual(t, pubkeys[i].Marshal(), v.PublicKey, "interop validator %d", i)
+	}
 	require.Equal(t, uint64(99_880_000_000_000_000), st.EmissionRemaining())
 	require.Equal(t, uint64(0), st.EmissionRemainder())
 	require.Equal(t, uint64(126154), st.EpochRewardCap())
@@ -82,5 +87,5 @@ func TestEmbeddedGenesisSupply(t *testing.T) {
 	fresh, err := st.ToProto().(*qrysmpb.BeaconStateZond).HashTreeRoot()
 	require.NoError(t, err)
 	require.Equal(t, fresh, root)
-	require.Equal(t, "0x4e4dd67e376dc337d96f79a298d300311eff185f8463cf59fd3e2d6ecba66b3e6031b06061093cebbad178b76e044608f81bcb44eaacf350f60f42b10b70ee51", fmt.Sprintf("%#x", root))
+	require.Equal(t, "0xdba3131681c2f9300b5a91f14017fca01cf3051c69f46a30a5768686b2c40f54f89e7fc782b3cd3e6a872afede5e80ddc478344c0eddda7a469f7f809da8d353", fmt.Sprintf("%#x", root))
 }

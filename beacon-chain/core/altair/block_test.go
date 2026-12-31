@@ -209,7 +209,7 @@ func TestProcessSyncCommittee_ProposerRewardOrder(t *testing.T) {
 	base, keys := util.DeterministicGenesisStateZond(t, 16)
 	// At this slot, the real proposer sampler selects validator 0 even with
 	// zero effective balance, because its sampled random byte is zero.
-	require.NoError(t, base.SetSlot(10821))
+	require.NoError(t, base.SetSlot(1724))
 	validator, err := base.ValidatorAtIndex(0)
 	require.NoError(t, err)
 	validator.EffectiveBalance = 0

@@ -2410,7 +2410,7 @@ type DutiesResponse_Duty struct {
 	Status                  ValidatorStatus                                                     `protobuf:"varint,6,opt,name=status,proto3,enum=theqrl.qrl.v1alpha1.ValidatorStatus" json:"status,omitempty"`
 	ValidatorIndex          github_com_theQRL_qrysm_consensus_types_primitives.ValidatorIndex   `protobuf:"varint,7,opt,name=validator_index,json=validatorIndex,proto3" json:"validator_index,omitempty" cast-type:"github.com/theQRL/qrysm/consensus-types/primitives.ValidatorIndex"`
 	IsSyncCommittee         bool                                                                `protobuf:"varint,8,opt,name=is_sync_committee,json=isSyncCommittee,proto3" json:"is_sync_committee,omitempty"`
-	AggregatorSelectionSeed []byte                                                              `protobuf:"bytes,9,opt,name=aggregator_selection_seed,json=aggregatorSelectionSeed,proto3" json:"aggregator_selection_seed,omitempty" ssz-size:"32"`
+	AggregatorSelectionSeed []byte                                                              `protobuf:"bytes,9,opt,name=aggregator_selection_seed,json=aggregatorSelectionSeed,proto3" json:"aggregator_selection_seed,omitempty" ssz-size:"64"`
 	unknownFields           protoimpl.UnknownFields
 	sizeCache               protoimpl.SizeCache
 }
@@ -2762,7 +2762,7 @@ const file_proto_qrysm_v1alpha1_validator_proto_rawDesc = "" +
 	"\x06status\x18\x06 \x01(\x0e2$.theqrl.qrl.v1alpha1.ValidatorStatusR\x06status\x12n\n" +
 	"\x0fvalidator_index\x18\a \x01(\x04BE\x82\xb5\x18Agithub.com/theQRL/qrysm/consensus-types/primitives.ValidatorIndexR\x0evalidatorIndex\x12*\n" +
 	"\x11is_sync_committee\x18\b \x01(\bR\x0fisSyncCommittee\x12B\n" +
-	"\x19aggregator_selection_seed\x18\t \x01(\fB\x06\x8a\xb5\x18\x0232R\x17aggregatorSelectionSeed\"\xd6\x01\n" +
+	"\x19aggregator_selection_seed\x18\t \x01(\fB\x06\x8a\xb5\x18\x0264R\x17aggregatorSelectionSeed\"\xd6\x01\n" +
 	"\fBlockRequest\x12O\n" +
 	"\x04slot\x18\x01 \x01(\x04B;\x82\xb5\x187github.com/theQRL/qrysm/consensus-types/primitives.SlotR\x04slot\x12+\n" +
 	"\rrandao_reveal\x18\x02 \x01(\fB\x06\x8a\xb5\x18\x0264R\frandaoReveal\x12\"\n" +

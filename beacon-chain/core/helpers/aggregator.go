@@ -13,18 +13,18 @@ import (
 // AggregatorSelectionSeed binds the epoch's lookahead RANDAO seed to this chain.
 // It must be computed from the same state view as the associated duties, and
 // refreshed with those duties after a reorganization.
-func AggregatorSelectionSeed(st state.ReadOnlyBeaconState, epoch primitives.Epoch) ([32]byte, error) {
+func AggregatorSelectionSeed(st state.ReadOnlyBeaconState, epoch primitives.Epoch) ([64]byte, error) {
 	seed, err := Seed(st, epoch, params.BeaconConfig().DomainSelectionProof)
 	if err != nil {
-		return [32]byte{}, err
+		return [64]byte{}, err
 	}
 	genesisRoot := st.GenesisValidatorsRoot()
 	if len(genesisRoot) != 64 {
-		return [32]byte{}, fmt.Errorf("genesis validators root must be 64 bytes")
+		return [64]byte{}, fmt.Errorf("genesis validators root must be 64 bytes")
 	}
 	input := append([]byte("qrysm/aggregator-selection/v1"), genesisRoot...)
 	input = append(input, seed[:]...)
-	return hash.Hash(input), nil
+	return hash.Hash512(input), nil
 }
 
 // IsAggregatorSelected samples a registered validator for a specific duty. All
@@ -39,19 +39,19 @@ func AggregatorSelectionSeed(st state.ReadOnlyBeaconState, epoch primitives.Epoc
 // enforce uniqueness against a modified signer. This public lottery is the
 // interim protocol and makes aggregator identities predictable in advance.
 func IsAggregatorSelected(seed []byte, role [4]byte, slot primitives.Slot, committeeIndex uint64, validatorIndex primitives.ValidatorIndex, committeeSize, targetAggregators uint64) (bool, error) {
-	if len(seed) != 32 {
-		return false, fmt.Errorf("aggregator selection seed must be 32 bytes")
+	if len(seed) != 64 {
+		return false, fmt.Errorf("aggregator selection seed must be 64 bytes")
 	}
 	if committeeSize == 0 || targetAggregators == 0 {
 		return false, fmt.Errorf("committee size and target aggregators must be nonzero")
 	}
-	var input [60]byte
-	copy(input[:32], seed)
-	copy(input[32:36], role[:])
-	binary.LittleEndian.PutUint64(input[36:44], uint64(slot))
-	binary.LittleEndian.PutUint64(input[44:52], committeeIndex)
-	binary.LittleEndian.PutUint64(input[52:60], uint64(validatorIndex))
-	draw := hash.Hash(input[:])
+	var input [92]byte
+	copy(input[:64], seed)
+	copy(input[64:68], role[:])
+	binary.LittleEndian.PutUint64(input[68:76], uint64(slot))
+	binary.LittleEndian.PutUint64(input[76:84], committeeIndex)
+	binary.LittleEndian.PutUint64(input[84:92], uint64(validatorIndex))
+	draw := hash.Hash512(input[:])
 	modulo := max(1, committeeSize/targetAggregators)
 	return binary.LittleEndian.Uint64(draw[:8])%modulo == 0, nil
 }

@@ -1,12 +1,10 @@
 package hash_test
 
 import (
-	"encoding/hex"
 	"testing"
 
 	fuzz "github.com/google/gofuzz"
 	"github.com/theQRL/qrysm/crypto/hash"
-	"github.com/theQRL/qrysm/encoding/bytesutil"
 	qrysmpb "github.com/theQRL/qrysm/proto/qrysm/v1alpha1"
 	pb "github.com/theQRL/qrysm/proto/testing"
 	"github.com/theQRL/qrysm/testing/assert"
@@ -27,30 +25,6 @@ func TestHash(t *testing.T) {
 func BenchmarkHash(b *testing.B) {
 	for b.Loop() {
 		hash.Hash([]byte("abc"))
-	}
-}
-
-func TestHashKeccak256(t *testing.T) {
-	hashOf0 := [32]byte{188, 54, 120, 158, 122, 30, 40, 20, 54, 70, 66, 41, 130, 143, 129, 125, 102, 18, 247, 180, 119, 214, 101, 145, 255, 150, 169, 224, 100, 188, 201, 138}
-	h := hash.Keccak256([]byte{0})
-	assert.Equal(t, hashOf0, h)
-
-	hashOf1 := [32]byte{95, 231, 249, 119, 231, 29, 186, 46, 161, 166, 142, 33, 5, 123, 238, 187, 155, 226, 172, 48, 198, 65, 10, 163, 141, 79, 63, 190, 65, 220, 255, 210}
-	h = hash.Keccak256([]byte{1})
-	assert.Equal(t, hashOf1, h)
-	assert.Equal(t, false, hashOf0 == hashOf1)
-
-	// Same hashing test from go-ethereum for keccak256
-	hashOfabc, err := hex.DecodeString("4e03657aea45a94fc7d47ba826c8d667c0d1e6e33a64a036ec44f58fa12d6c45")
-	require.NoError(t, err)
-	h = hash.Keccak256([]byte("abc"))
-	h32 := bytesutil.ToBytes32(hashOfabc)
-	assert.Equal(t, h32, h)
-}
-
-func BenchmarkHashKeccak256(b *testing.B) {
-	for b.Loop() {
-		hash.Keccak256([]byte("abc"))
 	}
 }
 

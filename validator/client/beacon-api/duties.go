@@ -222,7 +222,7 @@ func (c beaconApiValidatorClient) getDutiesForEpoch(
 	}
 
 	selectionSeed, err := hexutil.Decode(attesterDutiesResp.AggregatorSelectionSeed)
-	if err != nil || len(selectionSeed) != 32 {
+	if err != nil || len(selectionSeed) != 64 {
 		return nil, nil, nil, errors.New("invalid aggregator selection seed in attester duties")
 	}
 	for _, duty := range duties {

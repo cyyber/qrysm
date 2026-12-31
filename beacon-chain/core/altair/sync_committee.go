@@ -90,7 +90,7 @@ func NextSyncCommittee(ctx context.Context, s state.BeaconState) (*qrysmpb.SyncC
 //	while len(sync_committee_indices) < SYNC_COMMITTEE_SIZE:
 //	    shuffled_index = compute_shuffled_index(uint64(i % active_validator_count), active_validator_count, seed)
 //	    candidate_index = active_validator_indices[shuffled_index]
-//	    random_byte = hash(seed + uint_to_bytes(uint64(i // 32)))[i % 32]
+//	    random_byte = hash(seed + uint_to_bytes(uint64(i // 64)))[i % 64]
 //	    effective_balance = state.validators[candidate_index].effective_balance
 //	    if effective_balance * MAX_RANDOM_BYTE >= MAX_EFFECTIVE_BALANCE * random_byte:
 //	        sync_committee_indices.append(candidate_index)
@@ -110,7 +110,7 @@ func NextSyncCommitteeIndices(ctx context.Context, s state.BeaconState) ([]primi
 	cfg := params.BeaconConfig()
 	syncCommitteeSize := cfg.SyncCommitteeSize
 	cIndices := make([]primitives.ValidatorIndex, 0, syncCommitteeSize)
-	hashFunc := hash.CustomSHA256Hasher()
+	hashFunc := hash.CustomSHA512Hasher()
 
 	for i := primitives.ValidatorIndex(0); uint64(len(cIndices)) < params.BeaconConfig().SyncCommitteeSize; i++ {
 		if ctx.Err() != nil {
@@ -122,8 +122,8 @@ func NextSyncCommitteeIndices(ctx context.Context, s state.BeaconState) ([]primi
 			return nil, err
 		}
 
-		b := append(seed[:], bytesutil.Bytes8(uint64(i.Div(32)))...)
-		randomByte := hashFunc(b)[i%32]
+		b := append(seed[:], bytesutil.Bytes8(uint64(i.Div(64)))...)
+		randomByte := hashFunc(b)[i%64]
 		cIndex := indices[sIndex]
 		v, err := s.ValidatorAtIndexReadOnly(cIndex)
 		if err != nil {

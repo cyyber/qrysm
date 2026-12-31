@@ -99,7 +99,7 @@ func TestSyncSelection_SignatureRetriesCannotChangeEligibility(t *testing.T) {
 		SyncSelectionProofDomain:    domain,
 		SyncCommitteeDomain:         syncDomain,
 		SyncContributionProofDomain: contributionDomain,
-		AggregatorSelectionSeed:     [32]byte{42},
+		AggregatorSelectionSeed:     [64]byte{42},
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -449,7 +449,7 @@ func TestService_ValidateSyncContributionAndProof(t *testing.T) {
 					for _, p := range coms {
 						idx, ok := hState.ValidatorIndexByPubkey(bytesutil.ToBytes2592(p))
 						assert.Equal(t, true, ok)
-						isAggregator, err := altair.IsSyncCommitteeAggregator(make([]byte, 32), slots.PrevSlot(hState.Slot()), i, idx)
+						isAggregator, err := altair.IsSyncCommitteeAggregator(make([]byte, 64), slots.PrevSlot(hState.Slot()), i, idx)
 						require.NoError(t, err)
 						if !isAggregator {
 							msg.Message.AggregatorIndex = idx
@@ -502,7 +502,7 @@ func TestService_ValidateSyncContributionAndProof(t *testing.T) {
 					for _, p := range coms {
 						idx, ok := hState.ValidatorIndexByPubkey(bytesutil.ToBytes2592(p))
 						assert.Equal(t, true, ok)
-						isAggregator, err := altair.IsSyncCommitteeAggregator(make([]byte, 32), slots.PrevSlot(hState.Slot()), i, idx)
+						isAggregator, err := altair.IsSyncCommitteeAggregator(make([]byte, 64), slots.PrevSlot(hState.Slot()), i, idx)
 						require.NoError(t, err)
 						if isAggregator {
 							msg.Message.AggregatorIndex = idx
@@ -567,7 +567,7 @@ func TestService_ValidateSyncContributionAndProof(t *testing.T) {
 						assert.NoError(t, err)
 						sig, err := keys[idx].Sign(rt[:])
 						require.NoError(t, err)
-						isAggregator, err := altair.IsSyncCommitteeAggregator(make([]byte, 32), slots.PrevSlot(hState.Slot()), i, idx)
+						isAggregator, err := altair.IsSyncCommitteeAggregator(make([]byte, 64), slots.PrevSlot(hState.Slot()), i, idx)
 						require.NoError(t, err)
 						if isAggregator {
 							infiniteSig := [field_params.MLDSA87SignatureLength]byte{0xC0}
@@ -643,7 +643,7 @@ func TestService_ValidateSyncContributionAndProof(t *testing.T) {
 						assert.NoError(t, err)
 						sig, err := keys[idx].Sign(rt[:])
 						require.NoError(t, err)
-						isAggregator, err := altair.IsSyncCommitteeAggregator(make([]byte, 32), slots.PrevSlot(hState.Slot()), i, idx)
+						isAggregator, err := altair.IsSyncCommitteeAggregator(make([]byte, 64), slots.PrevSlot(hState.Slot()), i, idx)
 						require.NoError(t, err)
 						if isAggregator {
 							infiniteSig := [4627]byte{0xC0}
@@ -727,7 +727,7 @@ func TestService_ValidateSyncContributionAndProof(t *testing.T) {
 						assert.NoError(t, err)
 						sig, err := keys[idx].Sign(rt[:])
 						require.NoError(t, err)
-						isAggregator, err := altair.IsSyncCommitteeAggregator(make([]byte, 32), slots.PrevSlot(hState.Slot()), i, idx)
+						isAggregator, err := altair.IsSyncCommitteeAggregator(make([]byte, 64), slots.PrevSlot(hState.Slot()), i, idx)
 						require.NoError(t, err)
 						if isAggregator {
 							infiniteSig := [field_params.MLDSA87SignatureLength]byte{0xC0}
@@ -814,7 +814,7 @@ func TestService_ValidateSyncContributionAndProof(t *testing.T) {
 						assert.NoError(t, err)
 						sig, err := keys[idx].Sign(rt[:])
 						require.NoError(t, err)
-						isAggregator, err := altair.IsSyncCommitteeAggregator(make([]byte, 32), slots.PrevSlot(hState.Slot()), i, idx)
+						isAggregator, err := altair.IsSyncCommitteeAggregator(make([]byte, 64), slots.PrevSlot(hState.Slot()), i, idx)
 						require.NoError(t, err)
 						if isAggregator {
 							msg.Message.AggregatorIndex = idx
@@ -911,7 +911,7 @@ func TestService_ValidateSyncContributionAndProof(t *testing.T) {
 						assert.NoError(t, err)
 						sig, err := keys[idx].Sign(rt[:])
 						require.NoError(t, err)
-						isAggregator, err := altair.IsSyncCommitteeAggregator(make([]byte, 32), slots.PrevSlot(hState.Slot()), i, idx)
+						isAggregator, err := altair.IsSyncCommitteeAggregator(make([]byte, 64), slots.PrevSlot(hState.Slot()), i, idx)
 						require.NoError(t, err)
 						if isAggregator {
 							msg.Message.AggregatorIndex = idx
@@ -1077,7 +1077,7 @@ func TestValidateSyncContributionAndProof(t *testing.T) {
 			assert.NoError(t, err)
 			sig, err := keys[idx].Sign(rt[:])
 			require.NoError(t, err)
-			isAggregator, err := altair.IsSyncCommitteeAggregator(make([]byte, 32), slots.PrevSlot(hState.Slot()), i, idx)
+			isAggregator, err := altair.IsSyncCommitteeAggregator(make([]byte, 64), slots.PrevSlot(hState.Slot()), i, idx)
 			require.NoError(t, err)
 			if isAggregator {
 				msg.Message.AggregatorIndex = idx

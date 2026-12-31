@@ -263,7 +263,7 @@ func TestLoadGenesisFromFile(t *testing.T) {
 	cfg.ConfigName = "genesis-test"
 	cfg.GenesisSupplyPlanck = "5120000000000000000000000"
 	cfg.ExecutionGenesisHash = "0xed3583339ccf22d2dfa02f7e747dd1bb8dbdd2a41c46b71830d43a140a603458cc274a1a70a1b70e7edda78161009f2298839005b065aacadb90b34a30fe47f5"
-	cfg.BeaconGenesisRoot = "0x4e4dd67e376dc337d96f79a298d300311eff185f8463cf59fd3e2d6ecba66b3e6031b06061093cebbad178b76e044608f81bcb44eaacf350f60f42b10b70ee51"
+	cfg.BeaconGenesisRoot = "0xdba3131681c2f9300b5a91f14017fca01cf3051c69f46a30a5768686b2c40f54f89e7fc782b3cd3e6a872afede5e80ddc478344c0eddda7a469f7f809da8d353"
 	undo2, err := params.SetActiveWithUndo(cfg)
 	require.NoError(t, err)
 	defer func() {

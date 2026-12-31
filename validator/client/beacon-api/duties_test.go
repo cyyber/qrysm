@@ -27,7 +27,7 @@ const getAttesterDutiesTestEndpoint = "/qrl/v1/validator/duties/attester"
 const getProposerDutiesTestEndpoint = "/qrl/v1/validator/duties/proposer"
 
 func TestGetDutiesForEpoch_RejectsInvalidAggregatorSeed(t *testing.T) {
-	for _, seed := range []string{"", "0x", "0xgg", "0x" + strings.Repeat("01", 31), "0x" + strings.Repeat("01", 33)} {
+	for _, seed := range []string{"", "0x", "0xgg", "0x" + strings.Repeat("01", 32), "0x" + strings.Repeat("01", 63), "0x" + strings.Repeat("01", 65)} {
 		t.Run(seed, func(t *testing.T) {
 			ctrl := gomock.NewController(t)
 			provider := mock.NewMockdutiesProvider(ctrl)
@@ -862,7 +862,7 @@ func TestGetDutiesForEpoch_Valid(t *testing.T) {
 			).Return(
 				&validator.GetAttesterDutiesResponse{
 					Data:                    generateValidAttesterDuties(pubkeys, validatorIndices, committeeIndices, committeeSlots),
-					AggregatorSelectionSeed: "0x" + strings.Repeat("12", 32),
+					AggregatorSelectionSeed: "0x" + strings.Repeat("12", 64),
 					DependentRoot:           "0x" + strings.Repeat("aa", 64),
 				},
 				nil,
@@ -1022,7 +1022,7 @@ func TestGetDutiesForEpoch_Valid(t *testing.T) {
 			}
 
 			for _, duty := range expectedDuties {
-				duty.AggregatorSelectionSeed = bytes.Repeat([]byte{0x12}, 32)
+				duty.AggregatorSelectionSeed = bytes.Repeat([]byte{0x12}, 64)
 			}
 
 			validatorClient := &beaconApiValidatorClient{dutiesProvider: dutiesProvider}
@@ -1111,7 +1111,7 @@ func TestGetDuties_Valid(t *testing.T) {
 			).Return(
 				&validator.GetAttesterDutiesResponse{
 					Data:                    generateValidAttesterDuties(pubkeys, validatorIndices, committeeIndices, committeeSlots),
-					AggregatorSelectionSeed: "0x" + strings.Repeat("12", 32),
+					AggregatorSelectionSeed: "0x" + strings.Repeat("12", 64),
 					DependentRoot:           "0x" + strings.Repeat("aa", 64),
 				},
 				nil,
@@ -1152,7 +1152,7 @@ func TestGetDuties_Valid(t *testing.T) {
 			).Return(
 				&validator.GetAttesterDutiesResponse{
 					Data:                    reverseSlice(generateValidAttesterDuties(pubkeys, validatorIndices, committeeIndices, committeeSlots)),
-					AggregatorSelectionSeed: "0x" + strings.Repeat("34", 32),
+					AggregatorSelectionSeed: "0x" + strings.Repeat("34", 64),
 					DependentRoot:           "0x" + strings.Repeat("aa", 64),
 				},
 				nil,

@@ -11,9 +11,10 @@ import (
 	"github.com/theQRL/qrysm/encoding/bytesutil"
 )
 
-const seedSize = int8(32)
-const roundSize = int8(1)
-const positionWindowSize = int8(4)
+const seedSize = 64
+const shuffleWindow = 8 * seedSize // positions per SHA-512 digest
+const roundSize = 1
+const positionWindowSize = 4
 const pivotViewSize = seedSize + roundSize
 const totalSize = seedSize + roundSize + positionWindowSize
 
@@ -35,20 +36,20 @@ func SplitIndices(l []uint64, n uint64) [][]uint64 {
 // We utilize 'swap or not' shuffling in this implementation; we are allocating the memory with the seed that stays
 // constant between iterations instead of reallocating it each iteration as in the spec. This implementation is based
 // on the original implementation from protolambda, https://github.com/protolambda/eth2-shuffle
-func ShuffledIndex(index primitives.ValidatorIndex, indexCount uint64, seed [32]byte) (primitives.ValidatorIndex, error) {
+func ShuffledIndex(index primitives.ValidatorIndex, indexCount uint64, seed [64]byte) (primitives.ValidatorIndex, error) {
 	return ComputeShuffledIndex(index, indexCount, seed, true /* shuffle */)
 }
 
 // UnShuffledIndex returns the inverse of ShuffledIndex. This implementation is based
 // on the original implementation from protolambda, https://github.com/protolambda/eth2-shuffle
-func UnShuffledIndex(index primitives.ValidatorIndex, indexCount uint64, seed [32]byte) (primitives.ValidatorIndex, error) {
+func UnShuffledIndex(index primitives.ValidatorIndex, indexCount uint64, seed [64]byte) (primitives.ValidatorIndex, error) {
 	return ComputeShuffledIndex(index, indexCount, seed, false /* un-shuffle */)
 }
 
 // ComputeShuffledIndex returns the shuffled validator index corresponding to seed and index count.
 // Spec pseudocode definition:
 //
-//	def compute_shuffled_index(index: uint64, index_count: uint64, seed: Bytes32) -> uint64:
+//	def compute_shuffled_index(index: uint64, index_count: uint64, seed: Bytes64) -> uint64:
 //	 """
 //	 Return the shuffled index corresponding to ``seed`` (and ``index_count``).
 //	 """
@@ -63,14 +64,14 @@ func UnShuffledIndex(index primitives.ValidatorIndex, indexCount uint64, seed [3
 //	     source = hash(
 //	         seed
 //	         + uint_to_bytes(uint8(current_round))
-//	         + uint_to_bytes(uint32(position // 256))
+//	         + uint_to_bytes(uint32(position // 512))
 //	     )
-//	     byte = uint8(source[(position % 256) // 8])
+//	     byte = uint8(source[(position % 512) // 8])
 //	     bit = (byte >> (position % 8)) % 2
 //	     index = flip if bit else index
 //
 //	 return index
-func ComputeShuffledIndex(index primitives.ValidatorIndex, indexCount uint64, seed [32]byte, shuffle bool) (primitives.ValidatorIndex, error) {
+func ComputeShuffledIndex(index primitives.ValidatorIndex, indexCount uint64, seed [64]byte, shuffle bool) (primitives.ValidatorIndex, error) {
 	if params.BeaconConfig().ShuffleRoundCount == 0 {
 		return index, nil
 	}
@@ -90,11 +91,10 @@ func ComputeShuffledIndex(index primitives.ValidatorIndex, indexCount uint64, se
 		round = rounds - 1
 	}
 	buf := make([]byte, totalSize)
-	posBuffer := make([]byte, 8)
-	hashfunc := hash.CustomSHA256Hasher()
+	hashfunc := hash.CustomSHA512Hasher()
 
-	// Seed is always the first 32 bytes of the hash input, we never have to change this part of the buffer.
-	copy(buf[:32], seed[:])
+	// Seed is always the first 64 bytes of the hash input, we never have to change this part of the buffer.
+	copy(buf[:seedSize], seed[:])
 	for {
 		buf[seedSize] = round
 		h := hashfunc(buf[:pivotViewSize])
@@ -104,15 +104,10 @@ func ComputeShuffledIndex(index primitives.ValidatorIndex, indexCount uint64, se
 		flip := (pivot + indexCount - uint64(index)) % indexCount
 		// Consider every pair only once by picking the highest pair index to retrieve randomness.
 		position := max(flip, uint64(index))
-		// Add position except its last byte to []buf for randomness,
-		// it will be used later to select a bit from the resulting hash.
-		binary.LittleEndian.PutUint64(posBuffer[:8], position>>8)
-		copy(buf[pivotViewSize:], posBuffer[:4])
+		// A SHA-512 digest supplies one bit for each of 512 positions.
+		binary.LittleEndian.PutUint32(buf[pivotViewSize:], uint32(position/shuffleWindow))
 		source := hashfunc(buf)
-		// Effectively keep the first 5 bits of the byte value of the position,
-		// and use it to retrieve one of the 32 (= 2^5) bytes of the hash.
-		byteV := source[(position&0xff)>>3]
-		// Using the last 3 bits of the position-byte, determine which bit to get from the hash-byte (note: 8 bits = 2^3)
+		byteV := source[(position%shuffleWindow)>>3]
 		bitV := (byteV >> (position & 0x7)) & 0x1
 		// index = flip if bit else index
 		if bitV == 1 {
@@ -139,26 +134,26 @@ func ComputeShuffledIndex(index primitives.ValidatorIndex, indexCount uint64, se
 // on the original implementation from protolambda, https://github.com/protolambda/eth2-shuffle
 //
 //	improvements:
-//	 - seed is always the first 32 bytes of the hash input, we just copy it into the buffer one time.
+//	 - seed is always the first 64 bytes of the hash input, we just copy it into the buffer one time.
 //	 - add round byte to seed and hash that part of the buffer.
 //	 - split up the for-loop in two:
 //	  1. Handle the part from 0 (incl) to pivot (incl). This is mirrored around (pivot / 2).
 //	  2. Handle the part from pivot (excl) to N (excl). This is mirrored around ((pivot / 2) + (size/2)).
-//	 - hash source every 256 iterations.
+//	 - hash source every 512 iterations.
 //	 - change byteV every 8 iterations.
 //	 - we start at the edges, and work back to the mirror point.
 //	   this makes us process each pear exactly once (instead of unnecessarily twice, like in the spec).
-func ShuffleList(input []primitives.ValidatorIndex, seed [32]byte) ([]primitives.ValidatorIndex, error) {
+func ShuffleList(input []primitives.ValidatorIndex, seed [64]byte) ([]primitives.ValidatorIndex, error) {
 	return innerShuffleList(input, seed, true /* shuffle */)
 }
 
 // UnshuffleList un-shuffles the list by running backwards through the round count.
-func UnshuffleList(input []primitives.ValidatorIndex, seed [32]byte) ([]primitives.ValidatorIndex, error) {
+func UnshuffleList(input []primitives.ValidatorIndex, seed [64]byte) ([]primitives.ValidatorIndex, error) {
 	return innerShuffleList(input, seed, false /* un-shuffle */)
 }
 
 // shuffles or unshuffles, shuffle=false to un-shuffle.
-func innerShuffleList(input []primitives.ValidatorIndex, seed [32]byte, shuffle bool) ([]primitives.ValidatorIndex, error) {
+func innerShuffleList(input []primitives.ValidatorIndex, seed [64]byte, shuffle bool) ([]primitives.ValidatorIndex, error) {
 	if len(input) <= 1 {
 		return input, nil
 	}
@@ -167,7 +162,7 @@ func innerShuffleList(input []primitives.ValidatorIndex, seed [32]byte, shuffle 
 			len(input))
 	}
 	rounds := uint8(params.BeaconConfig().ShuffleRoundCount)
-	hashfunc := hash.CustomSHA256Hasher()
+	hashfunc := hash.CustomSHA512Hasher()
 	if rounds == 0 {
 		return input, nil
 	}
@@ -183,18 +178,18 @@ func innerShuffleList(input []primitives.ValidatorIndex, seed [32]byte, shuffle 
 		ph := hashfunc(buf[:pivotViewSize])
 		pivot := binary.LittleEndian.Uint64(ph[:8]) % listSize
 		mirror := (pivot + 1) >> 1
-		binary.LittleEndian.PutUint32(buf[pivotViewSize:], uint32(pivot>>8))
+		binary.LittleEndian.PutUint32(buf[pivotViewSize:], uint32(pivot/shuffleWindow))
 		source := hashfunc(buf)
-		byteV := source[(pivot&0xff)>>3]
+		byteV := source[(pivot%shuffleWindow)>>3]
 		for i, j := uint64(0), pivot; i < mirror; i, j = i+1, j-1 {
 			byteV, source = swapOrNot(buf, byteV, primitives.ValidatorIndex(i), input, primitives.ValidatorIndex(j), source, hashfunc)
 		}
 		// Now repeat, but for the part after the pivot.
 		mirror = (pivot + listSize + 1) >> 1
 		end := listSize - 1
-		binary.LittleEndian.PutUint32(buf[pivotViewSize:], uint32(end>>8))
+		binary.LittleEndian.PutUint32(buf[pivotViewSize:], uint32(end/shuffleWindow))
 		source = hashfunc(buf)
-		byteV = source[(end&0xff)>>3]
+		byteV = source[(end%shuffleWindow)>>3]
 		for i, j := pivot+1, end; i < mirror; i, j = i+1, j-1 {
 			byteV, source = swapOrNot(buf, byteV, primitives.ValidatorIndex(i), input, primitives.ValidatorIndex(j), source, hashfunc)
 		}
@@ -216,14 +211,14 @@ func innerShuffleList(input []primitives.ValidatorIndex, seed [32]byte, shuffle 
 // swapOrNot describes the main algorithm behind the shuffle where we swap bytes in the inputted value
 // depending on if the conditions are met.
 func swapOrNot(buf []byte, byteV byte, i primitives.ValidatorIndex, input []primitives.ValidatorIndex,
-	j primitives.ValidatorIndex, source [32]byte, hashFunc func([]byte) [32]byte) (byte, [32]byte) {
-	if j&0xff == 0xff {
+	j primitives.ValidatorIndex, source [64]byte, hashFunc func([]byte) [64]byte) (byte, [64]byte) {
+	if j%shuffleWindow == shuffleWindow-1 {
 		// just overwrite the last part of the buffer, reuse the start (seed, round)
-		binary.LittleEndian.PutUint32(buf[pivotViewSize:], uint32(j>>8))
+		binary.LittleEndian.PutUint32(buf[pivotViewSize:], uint32(j/shuffleWindow))
 		source = hashFunc(buf)
 	}
 	if j&0x7 == 0x7 {
-		byteV = source[(j&0xff)>>3]
+		byteV = source[(j%shuffleWindow)>>3]
 	}
 	bitV := (byteV >> (j & 0x7)) & 0x1
 

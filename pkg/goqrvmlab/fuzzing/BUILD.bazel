@@ -29,9 +29,7 @@ go_library(
         "@com_github_theqrl_go_qrl//core/rawdb",
         "@com_github_theqrl_go_qrl//core/vm",
         "@com_github_theqrl_go_qrl//qrl/tracers/logger",
-        "@com_github_theqrl_go_qrl//rlp",
         "@com_github_theqrl_go_qrl//tests",
-        "@org_golang_x_crypto//sha3",
     ],
 )
 
@@ -39,6 +37,7 @@ go_test(
     name = "fuzzing_test",
     srcs = [
         "randgen_test.go",
+        "statetest_maker_test.go",
         "storage_test.go",
     ],
     embed = [":fuzzing"],

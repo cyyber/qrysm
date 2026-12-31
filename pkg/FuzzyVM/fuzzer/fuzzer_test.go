@@ -17,6 +17,8 @@
 package fuzzer
 
 import (
+	"bytes"
+	"crypto/sha3"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -25,6 +27,7 @@ import (
 	"github.com/theQRL/go-qrl/common"
 	"github.com/theQRL/qrysm/pkg/FuzzyVM/filler"
 	"github.com/theQRL/qrysm/pkg/FuzzyVM/generator"
+	"github.com/theQRL/qrysm/pkg/goqrvmlab/fuzzing"
 )
 
 func init() {
@@ -78,6 +81,14 @@ func FuzzVM(f *testing.F) {
 	f.Fuzz(func(t *testing.T, a []byte) {
 		Fuzz(a)
 	})
+}
+
+func TestStateTestIdentifier(t *testing.T) {
+	// json.Encoder appends a newline to the empty object.
+	want := sha3.Sum512([]byte("{}\n"))
+	if got := hash(&fuzzing.GeneralStateTest{}); !bytes.Equal(got, want[:]) {
+		t.Fatalf("state test identifier = %x, want %x", got, want)
+	}
 }
 
 func TestFuzzer(t *testing.T) {

@@ -72,7 +72,7 @@ func TestActiveValidatorCapacity_CommitteeScaling(t *testing.T) {
 					// Exercise the real committee selection and SSZ codec. The
 					// last committee is one of the largest in the epoch.
 					committeeIndex := primitives.CommitteeIndex(helpers.SlotCommitteeCount(count) - 1)
-					committee, err := helpers.BeaconCommittee(context.Background(), indices, [32]byte{}, cfg.SlotsPerEpoch-1, committeeIndex)
+					committee, err := helpers.BeaconCommittee(context.Background(), indices, [64]byte{}, cfg.SlotsPerEpoch-1, committeeIndex)
 					require.NoError(t, err)
 					wantMembers := cfg.MaxValidatorsPerCommittee
 					if count == capacity+1 {

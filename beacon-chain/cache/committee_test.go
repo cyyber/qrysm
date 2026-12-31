@@ -20,7 +20,7 @@ import (
 func TestCommitteeKeyFn_OK(t *testing.T) {
 	item := &Committees{
 		CommitteeCount:  1,
-		Seed:            [32]byte{'A'},
+		Seed:            [64]byte{'A'},
 		ShuffledIndices: []primitives.ValidatorIndex{1, 2, 3, 4, 5},
 	}
 
@@ -39,7 +39,7 @@ func TestCommitteeCache_CommitteesByEpoch(t *testing.T) {
 
 	item := &Committees{
 		ShuffledIndices: []primitives.ValidatorIndex{1, 2, 3, 4, 5, 6},
-		Seed:            [32]byte{'A'},
+		Seed:            [64]byte{'A'},
 		CommitteeCount:  3,
 	}
 
@@ -63,7 +63,7 @@ func TestCommitteeCache_CommitteesByEpoch(t *testing.T) {
 func TestCommitteeCache_ActiveIndices(t *testing.T) {
 	cache := NewCommitteesCache()
 
-	item := &Committees{Seed: [32]byte{'A'}, SortedIndices: []primitives.ValidatorIndex{1, 2, 3, 4, 5, 6}}
+	item := &Committees{Seed: [64]byte{'A'}, SortedIndices: []primitives.ValidatorIndex{1, 2, 3, 4, 5, 6}}
 	indices, err := cache.ActiveIndices(context.Background(), NewCommitteeKey(item.Seed, item.SortedIndices))
 	require.NoError(t, err)
 	if indices != nil {
@@ -80,7 +80,7 @@ func TestCommitteeCache_ActiveIndices(t *testing.T) {
 func TestCommitteeCache_ActiveCount(t *testing.T) {
 	cache := NewCommitteesCache()
 
-	item := &Committees{Seed: [32]byte{'A'}, SortedIndices: []primitives.ValidatorIndex{1, 2, 3, 4, 5, 6}}
+	item := &Committees{Seed: [64]byte{'A'}, SortedIndices: []primitives.ValidatorIndex{1, 2, 3, 4, 5, 6}}
 	count, err := cache.ActiveIndicesCount(context.Background(), NewCommitteeKey(item.Seed, item.SortedIndices))
 	require.NoError(t, err)
 	assert.Equal(t, 0, count, "Expected active count not to exist in empty cache")
@@ -100,7 +100,7 @@ func TestCommitteeCache_CanRotate(t *testing.T) {
 	end := 200
 	for i := start; i < end; i++ {
 		s := []byte(strconv.Itoa(i))
-		item := &Committees{Seed: bytesutil.ToBytes32(s)}
+		item := &Committees{Seed: bytesutil.ToBytes64(s)}
 		require.NoError(t, cache.AddCommitteeShuffledList(context.Background(), item))
 	}
 
@@ -111,16 +111,16 @@ func TestCommitteeCache_CanRotate(t *testing.T) {
 		return k[i].(string) < k[j].(string)
 	})
 	wanted := end - maxCommitteesCacheSize
-	s := bytesutil.ToBytes32([]byte(strconv.Itoa(wanted)))
+	s := bytesutil.ToBytes64([]byte(strconv.Itoa(wanted)))
 	assert.Equal(t, committeeKey(NewCommitteeKey(s, nil)), k[0], "incorrect oldest key")
 
-	s = bytesutil.ToBytes32([]byte(strconv.Itoa(199)))
+	s = bytesutil.ToBytes64([]byte(strconv.Itoa(199)))
 	assert.Equal(t, committeeKey(NewCommitteeKey(s, nil)), k[len(k)-1], "incorrect newest key")
 }
 
 func TestCommitteeCacheOutOfRange(t *testing.T) {
 	cache := NewCommitteesCache()
-	seed := bytesutil.ToBytes32([]byte("foo"))
+	seed := bytesutil.ToBytes64([]byte("foo"))
 	comms := &Committees{
 		CommitteeCount:  1,
 		Seed:            seed,
@@ -142,7 +142,7 @@ func TestCommitteeCache_RejectsCommitteeIndexAtOrBeyondSlotCount(t *testing.T) {
 	for i := range shuffled {
 		shuffled[i] = primitives.ValidatorIndex(i)
 	}
-	seed := bytesutil.ToBytes32([]byte("bounds"))
+	seed := bytesutil.ToBytes64([]byte("bounds"))
 	// One committee per slot, as UpdateCommitteeCache stores it.
 	item := &Committees{
 		CommitteeCount:  uint64(params.BeaconConfig().SlotsPerEpoch),
@@ -170,7 +170,7 @@ func TestCommitteeCache_RejectsCommitteeIndexAtOrBeyondSlotCount(t *testing.T) {
 func TestCommitteeCache_DoesNothingWhenCancelledContext(t *testing.T) {
 	cache := NewCommitteesCache()
 
-	item := &Committees{Seed: [32]byte{'A'}, SortedIndices: []primitives.ValidatorIndex{1, 2, 3, 4, 5, 6}}
+	item := &Committees{Seed: [64]byte{'A'}, SortedIndices: []primitives.ValidatorIndex{1, 2, 3, 4, 5, 6}}
 	count, err := cache.ActiveIndicesCount(context.Background(), NewCommitteeKey(item.Seed, item.SortedIndices))
 	require.NoError(t, err)
 	assert.Equal(t, 0, count, "Expected active count not to exist in empty cache")
@@ -187,7 +187,7 @@ func TestCommitteeCache_DoesNothingWhenCancelledContext(t *testing.T) {
 func TestCommitteeCache_MembershipIsolation(t *testing.T) {
 	ctx := context.Background()
 	cache := NewCommitteesCache()
-	seed := [32]byte{1}
+	seed := [64]byte{1}
 	items := []*Committees{
 		{Seed: seed, SortedIndices: []primitives.ValidatorIndex{1, 2, 3}, ShuffledIndices: []primitives.ValidatorIndex{3, 1, 2}, CommitteeCount: 1},
 		{Seed: seed, SortedIndices: []primitives.ValidatorIndex{1, 2, 4}, ShuffledIndices: []primitives.ValidatorIndex{4, 1, 2}, CommitteeCount: 1},
@@ -210,7 +210,7 @@ func TestCommitteeCache_MembershipIsolation(t *testing.T) {
 	}
 	// Both the shuffle seed and the entire ordered list affect the result.
 	for _, missing := range []CommitteeKey{
-		NewCommitteeKey([32]byte{2}, items[0].SortedIndices),
+		NewCommitteeKey([64]byte{2}, items[0].SortedIndices),
 		NewCommitteeKey(seed, []primitives.ValidatorIndex{1, 2}),
 		NewCommitteeKey(seed, []primitives.ValidatorIndex{1, 3, 2}),
 		NewCommitteeKey(seed, []primitives.ValidatorIndex{1, 2, 3 + 1<<32}),
@@ -224,7 +224,7 @@ func TestCommitteeCache_MembershipIsolation(t *testing.T) {
 
 func TestCommitteeCache_InProgressMembershipIsolation(t *testing.T) {
 	cache := NewCommitteesCache()
-	seed := [32]byte{1}
+	seed := [64]byte{1}
 	a := NewCommitteeKey(seed, []primitives.ValidatorIndex{1, 2, 3})
 	b := NewCommitteeKey(seed, []primitives.ValidatorIndex{1, 2, 4})
 	require.NoError(t, cache.MarkInProgress(a))
@@ -250,7 +250,7 @@ func TestCommitteeCache_InProgressMembershipIsolation(t *testing.T) {
 // parameters that shape committees even when the seed and indices do not.
 func TestCommitteeKey_CommitsToConfiguration(t *testing.T) {
 	params.SetupTestConfigCleanup(t)
-	seed := [32]byte{1}
+	seed := [64]byte{1}
 	indices := []primitives.ValidatorIndex{1, 2, 3}
 	base := NewCommitteeKey(seed, indices)
 	require.Equal(t, base, NewCommitteeKey(seed, indices))

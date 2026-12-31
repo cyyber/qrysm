@@ -62,7 +62,7 @@ type ValidatorDB interface {
 
 	// Graffiti ordered index related methods
 	SaveGraffitiOrderedIndex(ctx context.Context, index uint64) error
-	GraffitiOrderedIndex(ctx context.Context, fileHash [32]byte) (uint64, error)
+	GraffitiOrderedIndex(ctx context.Context, fileHash [64]byte) (uint64, error)
 
 	// ProposerSettings related methods
 	ProposerSettings(context.Context) (*validatorServiceConfig.ProposerSettings, error)

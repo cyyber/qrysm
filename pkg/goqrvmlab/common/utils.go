@@ -20,7 +20,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
-	"crypto/md5"
+	"crypto/sha512"
 	"encoding/json"
 	"fmt"
 	"hash"
@@ -484,7 +484,7 @@ type task struct {
 	// post-execution fields:
 	execSpeed time.Duration
 	slow      bool   // set by the executor if the test is deemed slow.
-	result    []byte // result is the md5 hash of the execution output
+	result    []byte // result is the SHA-512 hash of the execution output
 	nLines    int    // number of lines of output
 	command   string // command used to execute the test
 	err       error  // if error occurred
@@ -496,7 +496,7 @@ type lineCountingHasher struct {
 }
 
 func newLineCountingHasher() *lineCountingHasher {
-	return &lineCountingHasher{md5.New(), 0}
+	return &lineCountingHasher{sha512.New(), 0}
 }
 
 func (l *lineCountingHasher) Write(p []byte) (n int, err error) {

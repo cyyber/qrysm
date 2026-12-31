@@ -1,18 +1,23 @@
 package interop
 
 import (
+	"crypto/sha3"
 	"encoding/binary"
+	"math"
 	"sync"
 
 	"github.com/pkg/errors"
 	"github.com/theQRL/qrysm/async"
 	fieldparams "github.com/theQRL/qrysm/config/fieldparams"
-	"github.com/theQRL/qrysm/crypto/hash"
 	"github.com/theQRL/qrysm/crypto/ml_dsa_87"
 )
 
-// DeterministicallyGenerateKeys creates ML-DSA-87 private keys.
+// DeterministicallyGenerateKeys derives public test fixtures from validator indices.
+// These predictable ML-DSA-87 keys are only for testing and interop networks.
 func DeterministicallyGenerateKeys(startIndex, numKeys uint64) ([]ml_dsa_87.MLDSA87Key, []ml_dsa_87.PublicKey, error) {
+	if numKeys != 0 && startIndex > math.MaxUint64-(numKeys-1) {
+		return nil, nil, errors.New("validator index range overflows uint64")
+	}
 	mlDSA87Keys := make([]ml_dsa_87.MLDSA87Key, numKeys)
 	pubKeys := make([]ml_dsa_87.PublicKey, numKeys)
 	type keys struct {
@@ -41,19 +46,17 @@ func DeterministicallyGenerateKeys(startIndex, numKeys uint64) ([]ml_dsa_87.MLDS
 func deterministicallyGenerateKeys(startIndex, numKeys uint64) ([]ml_dsa_87.MLDSA87Key, []ml_dsa_87.PublicKey, error) {
 	mlDSA87Keys := make([]ml_dsa_87.MLDSA87Key, numKeys)
 	pubKeys := make([]ml_dsa_87.PublicKey, numKeys)
-	for i := startIndex; i < startIndex+numKeys; i++ {
-		enc := make([]byte, 32)
-		binary.LittleEndian.PutUint32(enc, uint32(i))
-		// TODO: (cyyber) Hash returns 32 bytes hash, need to be replaced to get 48 bytes hash
-		h := hash.Hash(enc)
-		var seed [fieldparams.MLDSA87SeedLength]uint8
-		copy(seed[:], h[:])
-		d, err := ml_dsa_87.SecretKeyFromSeed(seed[:])
+	for i := range mlDSA87Keys {
+		// Encode the full validator index as a 32-byte little-endian integer.
+		var enc [32]byte
+		binary.LittleEndian.PutUint64(enc[:], startIndex+uint64(i))
+		seed := sha3.SumSHAKE256(enc[:], fieldparams.MLDSA87SeedLength)
+		d, err := ml_dsa_87.SecretKeyFromSeed(seed)
 		if err != nil {
 			return nil, nil, err
 		}
-		mlDSA87Keys[i-startIndex] = d
-		pubKeys[i-startIndex] = d.PublicKey()
+		mlDSA87Keys[i] = d
+		pubKeys[i] = d.PublicKey()
 	}
 	return mlDSA87Keys, pubKeys, nil
 }

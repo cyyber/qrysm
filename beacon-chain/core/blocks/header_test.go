@@ -110,7 +110,7 @@ func TestProcessBlockHeaderNoVerify_CommitteeCacheStateIsolation(t *testing.T) {
 				var correct, foreign primitives.ValidatorIndex
 				for offset := primitives.Slot(0); offset < cfg.SlotsPerEpoch; offset++ {
 					slot = primitives.Slot(epoch)*cfg.SlotsPerEpoch + offset
-					slotSeed := hash.Hash(append(seed[:], bytesutil.Bytes8(uint64(slot))...))
+					slotSeed := hash.Hash512(append(seed[:], bytesutil.Bytes8(uint64(slot))...))
 					correct, err = helpers.ComputeProposerIndex(target, targetIndices, slotSeed)
 					require.NoError(t, err)
 					foreign, err = helpers.ComputeProposerIndex(target, primeIndices, slotSeed)

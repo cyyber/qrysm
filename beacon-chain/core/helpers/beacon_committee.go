@@ -110,7 +110,7 @@ func BeaconCommitteeFromState(ctx context.Context, state state.ReadOnlyBeaconSta
 func BeaconCommittee(
 	ctx context.Context,
 	validatorIndices []primitives.ValidatorIndex,
-	seed [32]byte,
+	seed [64]byte,
 	slot primitives.Slot,
 	committeeIndex primitives.CommitteeIndex,
 ) ([]primitives.ValidatorIndex, error) {
@@ -325,7 +325,7 @@ func UpdateCommitteeCache(ctx context.Context, state state.ReadOnlyBeaconState, 
 
 // updateCommitteeCache reuses membership already read from the supplied state.
 // Keep the original seed for shuffling; the cache key also commits to membership.
-func updateCommitteeCache(ctx context.Context, seed [32]byte, indices []primitives.ValidatorIndex) error {
+func updateCommitteeCache(ctx context.Context, seed [64]byte, indices []primitives.ValidatorIndex) error {
 	if committeeCache.HasEntry(cache.NewCommitteeKey(seed, indices)) {
 		return nil
 	}
@@ -425,7 +425,7 @@ func ClearCache() {
 // Spec pseudocode definition:
 //
 //	def compute_committee(indices: Sequence[ValidatorIndex],
-//	                    seed: Bytes32,
+//	                    seed: Bytes64,
 //	                    index: uint64,
 //	                    count: uint64) -> Sequence[ValidatorIndex]:
 //	  """
@@ -436,7 +436,7 @@ func ClearCache() {
 //	  return [indices[compute_shuffled_index(uint64(i), uint64(len(indices)), seed)] for i in range(start, end)]
 func computeCommittee(
 	indices []primitives.ValidatorIndex,
-	seed [32]byte,
+	seed [64]byte,
 	index, count uint64,
 ) ([]primitives.ValidatorIndex, error) {
 	validatorCount := uint64(len(indices))
@@ -475,7 +475,7 @@ func computeCommittee(
 // This computes proposer indices of the current epoch and returns a list of proposer indices,
 // the index of the list represents the slot number.
 func precomputeProposerIndices(state state.ReadOnlyBeaconState, activeIndices []primitives.ValidatorIndex, e primitives.Epoch) ([]primitives.ValidatorIndex, error) {
-	hashFunc := hash.CustomSHA256Hasher()
+	hashFunc := hash.CustomSHA512Hasher()
 	proposerIndices := make([]primitives.ValidatorIndex, params.BeaconConfig().SlotsPerEpoch)
 
 	seed, err := Seed(state, e, params.BeaconConfig().DomainBeaconProposer)

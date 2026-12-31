@@ -142,7 +142,7 @@ func computeCommittees(
 	ctx context.Context,
 	startSlot primitives.Slot,
 	activeIndices []primitives.ValidatorIndex,
-	attesterSeed [32]byte,
+	attesterSeed [64]byte,
 ) (SlotToCommiteesMap, error) {
 	committeesListsBySlot := make(SlotToCommiteesMap, params.BeaconConfig().SlotsPerEpoch)
 	for slot := startSlot; slot < startSlot+params.BeaconConfig().SlotsPerEpoch; slot++ {

@@ -63,7 +63,7 @@ type ChainService struct {
 	Root                        []byte
 	SyncCommitteeDomain         []byte
 	SyncSelectionProofDomain    []byte
-	AggregatorSelectionSeed     [32]byte
+	AggregatorSelectionSeed     [64]byte
 	SyncContributionProofDomain []byte
 	SyncCommitteePubkeys        [][]byte
 	Genesis                     time.Time
@@ -475,7 +475,7 @@ func (s *ChainService) HeadSyncSelectionProofDomain(_ context.Context, _ primiti
 	return s.SyncSelectionProofDomain, nil
 }
 
-func (s *ChainService) HeadAggregatorSelectionSeed(_ context.Context, _ primitives.Slot) ([32]byte, error) {
+func (s *ChainService) HeadAggregatorSelectionSeed(_ context.Context, _ primitives.Slot) ([64]byte, error) {
 	return s.AggregatorSelectionSeed, nil
 }
 

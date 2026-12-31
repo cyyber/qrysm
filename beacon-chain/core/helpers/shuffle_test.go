@@ -15,7 +15,7 @@ import (
 func TestShuffleList_InvalidValidatorCount(t *testing.T) {
 	maxShuffleListSize = 20
 	list := make([]primitives.ValidatorIndex, 21)
-	if _, err := ShuffleList(list, [32]byte{123, 125}); err == nil {
+	if _, err := ShuffleList(list, [64]byte{123, 125}); err == nil {
 		t.Error("Shuffle should have failed when validator count exceeds ModuloBias")
 		maxShuffleListSize = 1 << 40
 	}
@@ -24,8 +24,8 @@ func TestShuffleList_InvalidValidatorCount(t *testing.T) {
 
 func TestShuffleList_OK(t *testing.T) {
 	var list1 []primitives.ValidatorIndex
-	seed1 := [32]byte{1, 128, 12}
-	seed2 := [32]byte{2, 128, 12}
+	seed1 := [64]byte{1, 128, 12}
+	seed2 := [64]byte{2, 128, 12}
 	for i := range 10 {
 		list1 = append(list1, primitives.ValidatorIndex(i))
 	}
@@ -42,8 +42,26 @@ func TestShuffleList_OK(t *testing.T) {
 	if reflect.DeepEqual(list1, list2) {
 		t.Errorf("2 shuffled lists shouldn't be equal")
 	}
-	assert.DeepEqual(t, []primitives.ValidatorIndex{0, 7, 8, 6, 3, 9, 4, 5, 2, 1}, list1, "List 1 was incorrectly shuffled got")
-	assert.DeepEqual(t, []primitives.ValidatorIndex{0, 5, 2, 1, 6, 8, 7, 3, 4, 9}, list2, "List 2 was incorrectly shuffled got")
+	assert.DeepEqual(t, []primitives.ValidatorIndex{1, 6, 5, 7, 9, 8, 3, 4, 2, 0}, list1, "List 1 was incorrectly shuffled got")
+	assert.DeepEqual(t, []primitives.ValidatorIndex{6, 7, 3, 9, 4, 2, 1, 8, 0, 5}, list2, "List 2 was incorrectly shuffled got")
+}
+
+func TestShuffleIndex_SHA512Windows(t *testing.T) {
+	// Independent 90-round reference vectors covering both halves of a digest
+	// and the next window. Only the last byte of the seed is set.
+	params.SetupTestConfigCleanup(t)
+	cfg := params.BeaconConfig().Copy()
+	cfg.ShuffleRoundCount = 90
+	params.OverrideBeaconConfig(cfg)
+	seed := [64]byte{63: 1}
+	for _, pair := range [][2]primitives.ValidatorIndex{
+		{0, 123}, {255, 494}, {256, 913}, {511, 796},
+		{512, 156}, {513, 679}, {1023, 830}, {1024, 88},
+	} {
+		got, err := ShuffledIndex(pair[0], 1025, seed)
+		require.NoError(t, err)
+		require.Equal(t, pair[1], got)
+	}
 }
 
 func TestSplitIndices_OK(t *testing.T) {
@@ -63,7 +81,7 @@ func TestSplitIndices_OK(t *testing.T) {
 func TestShuffleList_Vs_ShuffleIndex(t *testing.T) {
 	var list []primitives.ValidatorIndex
 	listSize := uint64(1000)
-	seed := [32]byte{123, 42}
+	seed := [64]byte{123, 42}
 	for i := primitives.ValidatorIndex(0); uint64(i) < listSize; i++ {
 		list = append(list, i)
 	}
@@ -86,9 +104,9 @@ func TestShuffleRoundCount_ScalarAndBulkAgree(t *testing.T) {
 			cfg.ShuffleRoundCount = rounds
 			require.NoError(t, cfg.Validate())
 			params.OverrideBeaconConfig(cfg)
-			for seedIndex, seed := range [][32]byte{{}, {123, 42}} {
-				// Include a singleton and a list that crosses a 256-position hash window.
-				for _, listSize := range []uint64{1, 16, 257} {
+			for seedIndex, seed := range [][64]byte{{}, {123, 42, 63: 17}} {
+				// Include a singleton and a list that crosses a 512-position hash window.
+				for _, listSize := range []uint64{1, 16, 511, 512, 513} {
 					t.Run(fmt.Sprintf("seed_%d/size_%d", seedIndex, listSize), func(t *testing.T) {
 						original := make([]primitives.ValidatorIndex, listSize)
 						for i := range original {
@@ -125,7 +143,7 @@ func TestShuffleRoundCount_ScalarAndBulkAgree(t *testing.T) {
 
 func BenchmarkShuffledIndex(b *testing.B) {
 	listSizes := []uint64{4000000, 40000, 400}
-	seed := [32]byte{123, 42}
+	seed := [64]byte{123, 42}
 	for _, listSize := range listSizes {
 		b.Run(fmt.Sprintf("ShuffledIndex_%d", listSize), func(ib *testing.B) {
 			for i := uint64(0); i < uint64(ib.N); i++ {
@@ -138,7 +156,7 @@ func BenchmarkShuffledIndex(b *testing.B) {
 
 func BenchmarkIndexComparison(b *testing.B) {
 	listSizes := []uint64{400000, 40000, 400}
-	seed := [32]byte{123, 42}
+	seed := [64]byte{123, 42}
 	for _, listSize := range listSizes {
 		b.Run(fmt.Sprintf("Indexwise_ShuffleList_%d", listSize), func(ib *testing.B) {
 			for i := 0; i < ib.N; i++ {
@@ -154,7 +172,7 @@ func BenchmarkIndexComparison(b *testing.B) {
 
 func BenchmarkShuffleList(b *testing.B) {
 	listSizes := []uint64{400000, 40000, 400}
-	seed := [32]byte{123, 42}
+	seed := [64]byte{123, 42}
 	for _, listSize := range listSizes {
 		testIndices := make([]primitives.ValidatorIndex, listSize)
 		for i := range listSize {
@@ -177,7 +195,7 @@ func TestShuffledIndex(t *testing.T) {
 	}
 	shuffledList := make([]primitives.ValidatorIndex, listSize)
 	unshuffledlist := make([]primitives.ValidatorIndex, listSize)
-	seed := [32]byte{123, 42}
+	seed := [64]byte{123, 42}
 	for i := primitives.ValidatorIndex(0); uint64(i) < listSize; i++ {
 		si, err := ShuffledIndex(i, listSize, seed)
 		assert.NoError(t, err)

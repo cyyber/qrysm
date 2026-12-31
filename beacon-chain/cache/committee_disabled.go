@@ -31,7 +31,7 @@ func (c *FakeCommitteeCache) AddCommitteeShuffledList(ctx context.Context, commi
 }
 
 // AddProposerIndicesList updates the committee shuffled list with proposer indices.
-func (c *FakeCommitteeCache) AddProposerIndicesList(seed [32]byte, indices []primitives.ValidatorIndex) error {
+func (c *FakeCommitteeCache) AddProposerIndicesList(seed [64]byte, indices []primitives.ValidatorIndex) error {
 	return nil
 }
 
@@ -46,12 +46,12 @@ func (c *FakeCommitteeCache) ActiveIndicesCount(ctx context.Context, cacheKey Co
 }
 
 // ActiveBalance returns the active balance of a given seed stored in cache.
-func (c *FakeCommitteeCache) ActiveBalance(seed [32]byte) (uint64, error) {
+func (c *FakeCommitteeCache) ActiveBalance(seed [64]byte) (uint64, error) {
 	return 0, nil
 }
 
 // ProposerIndices returns the proposer indices of a given seed.
-func (c *FakeCommitteeCache) ProposerIndices(seed [32]byte) ([]primitives.ValidatorIndex, error) {
+func (c *FakeCommitteeCache) ProposerIndices(seed [64]byte) ([]primitives.ValidatorIndex, error) {
 	return nil, nil
 }
 

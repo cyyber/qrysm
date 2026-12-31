@@ -79,7 +79,7 @@ func TestComputeCommittee_DoesNotRetainShuffledList(t *testing.T) {
 	for i := range indices {
 		indices[i] = primitives.ValidatorIndex(i)
 	}
-	seed := [32]byte{'t', 'e', 's', 't'}
+	seed := [64]byte{'t', 'e', 's', 't'}
 
 	committee, err := computeCommittee(indices, seed, 0, 64)
 	require.NoError(t, err)
@@ -89,7 +89,7 @@ func TestComputeCommittee_DoesNotRetainShuffledList(t *testing.T) {
 
 func TestComputeCommittee_RegressionTest(t *testing.T) {
 	indices := []primitives.ValidatorIndex{1, 3, 8, 16, 18, 19, 20, 23, 30, 35, 43, 46, 47, 54, 56, 58, 69, 70, 71, 83, 84, 85, 91, 96, 100, 103, 105, 106, 112, 121, 127, 128, 129, 140, 142, 144, 146, 147, 149, 152, 153, 154, 157, 160, 173, 175, 180, 182, 188, 189, 191, 194, 201, 204, 217, 221, 226, 228, 230, 231, 239, 241, 249, 250, 255}
-	seed := [32]byte{68, 110, 161, 250, 98, 230, 161, 172, 227, 226, 99, 11, 138, 124, 201, 134, 38, 197, 0, 120, 6, 165, 122, 34, 19, 216, 43, 226, 210, 114, 165, 183}
+	seed := [64]byte{68, 110, 161, 250, 98, 230, 161, 172, 227, 226, 99, 11, 138, 124, 201, 134, 38, 197, 0, 120, 6, 165, 122, 34, 19, 216, 43, 226, 210, 114, 165, 183}
 	index := uint64(215)
 	count := uint64(32)
 	_, err := computeCommittee(indices, seed, index, count)
@@ -102,7 +102,7 @@ func TestComputeCommittee_RejectsOffsetAtOrBeyondCount(t *testing.T) {
 	for i := range indices {
 		indices[i] = primitives.ValidatorIndex(i)
 	}
-	seed := [32]byte{4, 5, 6}
+	seed := [64]byte{4, 5, 6}
 	const count = uint64(128)
 
 	valid, err := computeCommittee(indices, seed, 5, count)
@@ -124,7 +124,7 @@ func TestBeaconCommittee_RejectsCommitteeIndexAtOrBeyondSlotCount(t *testing.T) 
 	for i := range indices {
 		indices[i] = primitives.ValidatorIndex(i)
 	}
-	seed := [32]byte{1, 2, 3}
+	seed := [64]byte{1, 2, 3}
 	slot := primitives.Slot(5)
 	committeesPerSlot := SlotCommitteeCount(validatorCount)
 
@@ -196,7 +196,7 @@ func TestCommitteeAssignments_NoProposerForSlot0(t *testing.T) {
 }
 
 func TestCommitteeAssignments_CanRetrieve(t *testing.T) {
-	// Initialize test with 256 validators, each slot and each index gets 4 validators.
+	// Two active validators per slot in epoch 2, then four in epoch 3.
 	validators := make([]*qrysmpb.Validator, 4*params.BeaconConfig().SlotsPerEpoch)
 	validatorIndices := make([]primitives.ValidatorIndex, len(validators))
 	for i := range validators {
@@ -224,41 +224,13 @@ func TestCommitteeAssignments_CanRetrieve(t *testing.T) {
 		slot           primitives.Slot
 		committee      []primitives.ValidatorIndex
 		committeeIndex primitives.CommitteeIndex
-		isProposer     bool
-		proposerSlot   primitives.Slot
+		proposerSlots  []primitives.Slot
 	}{
-
-		{
-			index:          0,
-			slot:           333,
-			committee:      []primitives.ValidatorIndex{0, 81},
-			committeeIndex: 0,
-			isProposer:     true,
-			proposerSlot:   304,
-		},
-
-		{
-			index:          1,
-			slot:           281,
-			committee:      []primitives.ValidatorIndex{1, 18},
-			committeeIndex: 0,
-			isProposer:     false,
-		},
-		{
-			index:          11,
-			slot:           280,
-			committee:      []primitives.ValidatorIndex{201, 11},
-			committeeIndex: 0,
-			isProposer:     true,
-			proposerSlot:   291,
-		},
-		{
-			index:          2,
-			slot:           468, // 3rd epoch has more active validators
-			committee:      []primitives.ValidatorIndex{40, 2, 312, 14},
-			committeeIndex: 0,
-			isProposer:     false,
-		},
+		// Independent SHA-512 assignments for a zero RANDAO mix.
+		{index: 0, slot: 365, committee: []primitives.ValidatorIndex{0, 73}, proposerSlots: []primitives.Slot{304, 351}},
+		{index: 1, slot: 274, committee: []primitives.ValidatorIndex{232, 1}, proposerSlots: []primitives.Slot{375}},
+		{index: 11, slot: 326, committee: []primitives.ValidatorIndex{201, 11}},
+		{index: 2, slot: 491, committee: []primitives.ValidatorIndex{27, 309, 308, 2}, proposerSlots: []primitives.Slot{493}},
 	}
 
 	defer ClearCache()
@@ -272,10 +244,7 @@ func TestCommitteeAssignments_CanRetrieve(t *testing.T) {
 			assert.Equal(t, tt.slot, cac.AttesterSlot, "Unexpected slot for validator index %d", tt.index)
 			proposerIndexToSlots, err := ProposerAssignments(context.Background(), state, slots.ToEpoch(tt.slot))
 			require.NoError(t, err)
-			if len(proposerIndexToSlots[tt.index]) > 0 && proposerIndexToSlots[tt.index][0] != tt.proposerSlot {
-				t.Errorf("wanted proposer slot %d, got proposer slot %d for validator index %d",
-					tt.proposerSlot, proposerIndexToSlots[tt.index][0], tt.index)
-			}
+			assert.DeepEqual(t, tt.proposerSlots, proposerIndexToSlots[tt.index], "Unexpected proposer slots for validator index %d", tt.index)
 			assert.DeepEqual(t, tt.committee, cac.Committee, "Unexpected committee for validator index %d", tt.index)
 		})
 	}
@@ -797,7 +766,7 @@ func TestPrecomputeProposerIndices_Ok(t *testing.T) {
 	require.NoError(t, err)
 	for i := uint64(0); i < uint64(params.BeaconConfig().SlotsPerEpoch); i++ {
 		seedWithSlot := append(seed[:], bytesutil.Bytes8(i)...)
-		seedWithSlotHash := hash.Hash(seedWithSlot)
+		seedWithSlotHash := hash.Hash512(seedWithSlot)
 		index, err := ComputeProposerIndex(state, indices, seedWithSlotHash)
 		require.NoError(t, err)
 		wantedProposerIndices = append(wantedProposerIndices, index)

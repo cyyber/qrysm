@@ -17,6 +17,7 @@
 package fuzzing
 
 import (
+	"crypto/sha3"
 	"encoding/json"
 	"io"
 	"math/big"
@@ -46,7 +47,7 @@ type GstMaker struct {
 	tx    StTransaction
 	forks []string
 	root  common.Hash512
-	logs  common.Hash
+	logs  common.Hash512
 }
 
 func NewGstMaker() *GstMaker {
@@ -62,8 +63,8 @@ func NewGstMaker() *GstMaker {
 			Coinbase:  coinbase,
 			Timestamp: 0x03e8,
 			BaseFee:   big.NewInt(0x10),
-			// Keccak256([]byte{'0'}) see https://github.com/hyperledger/besu/issues/5122
-			PreviousHash: common.HexToHash("0x044852b2a670ade5407e78fb2863c51de9fcb96542a07186fe3aeda6bb8a116d"),
+			// Match go-qrl state tests, which hash the decimal block number.
+			PreviousHash: sha3.Sum512([]byte("0")),
 		},
 		pre: &alloc,
 	}
@@ -117,7 +118,7 @@ func (g *GstMaker) SetCode(address common.Address, code []byte) {
 	alloc[address] = account
 }
 
-func (g *GstMaker) SetResult(root common.Hash512, logs common.Hash) {
+func (g *GstMaker) SetResult(root, logs common.Hash512) {
 	g.root = root
 	g.logs = logs
 }
@@ -179,7 +180,7 @@ func (g *GstMaker) EnableFork(fork string) {
 	g.forks = append(g.forks, fork)
 }
 
-// FillTest uses go-ethereum internally to determine the state root and logs, and optionally
+// Fill uses go-qrl internally to determine the state root and logs, and optionally
 // outputs the trace to the given writer (if non-nil)
 func (g *GstMaker) Fill(traceOutput io.Writer) error {
 
@@ -196,8 +197,7 @@ func (g *GstMaker) Fill(traceOutput io.Writer) error {
 	if err != nil {
 		return err
 	}
-	logs := rlpHash(statedb.Logs())
-	g.SetResult(root, logs)
+	g.SetResult(root, tests.LogsHash(statedb.Logs()))
 	return nil
 }
 

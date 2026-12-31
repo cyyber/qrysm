@@ -29,7 +29,6 @@ go_library(
         "//consensus-types/interfaces",
         "//container/trie",
         "//contracts/deposit",
-        "//crypto/hash",
         "//crypto/ml_dsa_87",
         "//crypto/randao",
         "//encoding/bytesutil",

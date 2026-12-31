@@ -2,6 +2,7 @@ package helpers_test
 
 import (
 	"bytes"
+	"encoding/hex"
 	"testing"
 
 	"github.com/theQRL/qrysm/beacon-chain/core/altair"
@@ -14,9 +15,9 @@ import (
 )
 
 func TestAggregatorSelection_Golden(t *testing.T) {
-	// Independently calculated SHA-256 vectors for the specified fixed-width
+	// Independently calculated SHA-512 vectors for the specified fixed-width
 	// little-endian encoding. They detect changes that would split client and BN.
-	seed := bytes.Repeat([]byte{0x42}, 32)
+	seed := bytes.Repeat([]byte{0x42}, 64)
 	var selected []primitives.ValidatorIndex
 	for i := primitives.ValidatorIndex(0); i < 128; i++ {
 		ok, err := helpers.IsAggregatorSelected(seed, [4]byte{5, 0, 0, 0}, 128, 3, i, 128, 8)
@@ -25,11 +26,11 @@ func TestAggregatorSelection_Golden(t *testing.T) {
 			selected = append(selected, i)
 		}
 	}
-	require.DeepEqual(t, []primitives.ValidatorIndex{22, 41, 45, 60, 70, 71, 78, 98, 105, 117, 120}, selected)
+	require.DeepEqual(t, []primitives.ValidatorIndex{2, 7, 22, 31, 36, 59, 73, 87, 112}, selected)
 }
 
 func TestAggregatorSelection_DutySeparation(t *testing.T) {
-	seed := bytes.Repeat([]byte{0x42}, 32)
+	seed := bytes.Repeat([]byte{0x42}, 64)
 	selection := func(seed []byte, role [4]byte, slot primitives.Slot, committee uint64) []bool {
 		result := make([]bool, 256)
 		for i := range result {
@@ -41,7 +42,7 @@ func TestAggregatorSelection_DutySeparation(t *testing.T) {
 	}
 	base := selection(seed, [4]byte{5}, 128, 3)
 	for name, other := range map[string][]bool{
-		"seed":      selection(bytes.Repeat([]byte{0x43}, 32), [4]byte{5}, 128, 3),
+		"seed":      selection(bytes.Repeat([]byte{0x43}, 64), [4]byte{5}, 128, 3),
 		"role":      selection(seed, [4]byte{8}, 128, 3),
 		"slot":      selection(seed, [4]byte{5}, 129, 3),
 		"committee": selection(seed, [4]byte{5}, 128, 4),
@@ -58,17 +59,17 @@ func TestAggregatorSelection_DutySeparation(t *testing.T) {
 }
 
 func TestAggregatorSelection_RejectsInvalidInputs(t *testing.T) {
-	for _, seed := range [][]byte{nil, make([]byte, 31), make([]byte, 33)} {
+	for _, seed := range [][]byte{nil, make([]byte, 32), make([]byte, 63), make([]byte, 65)} {
 		ok, err := helpers.IsAggregator(128, seed, 0, 0, 0)
-		require.ErrorContains(t, "seed must be 32 bytes", err)
+		require.ErrorContains(t, "seed must be 64 bytes", err)
 		require.Equal(t, false, ok)
 	}
 	for _, sizes := range [][2]uint64{{0, 8}, {128, 0}} {
-		ok, err := helpers.IsAggregatorSelected(make([]byte, 32), [4]byte{5}, 0, 0, 0, sizes[0], sizes[1])
+		ok, err := helpers.IsAggregatorSelected(make([]byte, 64), [4]byte{5}, 0, 0, 0, sizes[0], sizes[1])
 		require.ErrorContains(t, "must be nonzero", err)
 		require.Equal(t, false, ok)
 	}
-	ok, err := altair.IsSyncCommitteeAggregator(make([]byte, 32), 0, params.BeaconConfig().SyncCommitteeSubnetCount, 0)
+	ok, err := altair.IsSyncCommitteeAggregator(make([]byte, 64), 0, params.BeaconConfig().SyncCommitteeSubnetCount, 0)
 	require.ErrorContains(t, "invalid sync subcommittee", err)
 	require.Equal(t, false, ok)
 }
@@ -88,6 +89,10 @@ func TestAggregatorSelectionSeed_ChainAndLookahead(t *testing.T) {
 	require.NoError(t, err)
 	seed, err := helpers.AggregatorSelectionSeed(st, epoch)
 	require.NoError(t, err)
+	// SHA-512 of the chain label, genesis root and the full epoch-10
+	// selection seed for an all-zero RANDAO mix.
+	const expected = "9a19e8321d431bd58cbbda95fc63142a4ecb730a258ed09b99f02ccd6307ea0e92227e7647394921be6b473c46ed15d3a766e54a59cef61dd42a47fad11a1491"
+	require.Equal(t, expected, hex.EncodeToString(seed[:]))
 	// The current epoch's changing randomness must not affect its lottery.
 	require.NoError(t, st.UpdateRandaoMixesAtIndex(uint64(epoch), [64]byte{2}))
 	sameSeed, err := helpers.AggregatorSelectionSeed(st, epoch)

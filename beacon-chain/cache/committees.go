@@ -17,7 +17,7 @@ var ErrNotCommittee = errors.New("object is not a committee struct")
 // indices. A seed alone does not distinguish branches with different exits or
 // activations but the same RANDAO mix.
 type CommitteeKey struct {
-	seed        [32]byte
+	seed        [64]byte
 	indicesRoot [64]byte
 }
 
@@ -27,7 +27,7 @@ type CommitteeKey struct {
 // so tests that change the epoch length within one process do not read
 // entries computed for another. It is only a cache identity; the original seed
 // must still be used for shuffling.
-func NewCommitteeKey(seed [32]byte, indices []primitives.ValidatorIndex) CommitteeKey {
+func NewCommitteeKey(seed [64]byte, indices []primitives.ValidatorIndex) CommitteeKey {
 	cfg := params.BeaconConfig()
 	h := sha512.New()
 	var encoded [8]byte
@@ -47,7 +47,7 @@ func NewCommitteeKey(seed [32]byte, indices []primitives.ValidatorIndex) Committ
 // Committees stores a shuffle and the ordered active indices it was computed from.
 type Committees struct {
 	CommitteeCount  uint64
-	Seed            [32]byte
+	Seed            [64]byte
 	ShuffledIndices []primitives.ValidatorIndex
 	SortedIndices   []primitives.ValidatorIndex
 }

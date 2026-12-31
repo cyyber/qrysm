@@ -8,6 +8,25 @@ This is the core repository for Qrysm, a [Golang](https://golang.org/) implement
 
 A set of installation and usage instructions are available in the [documentation portal](https://test-qrl.theqrl.org). If you still have questions, feel free to stop by our [Discord](https://www.theqrl.org/discord).
 
+### Validator duty and interop compatibility
+
+This revision uses SHA-512 for duty selection from genesis. Upgrade the beacon
+node and validator together. Both the REST and gRPC duty responses carry a
+64-byte aggregator selection seed. Shuffling consumes 512 positions per digest,
+and proposer and sync committee sampling consume 64 draws per digest.
+
+These rules change validator assignments. This revision has no activation
+epoch for chains running the previous rules. Use a fresh network or coordinate
+a separate fork before deploying on an existing chain.
+
+Deterministic interop keys now use 48 bytes of SHAKE256 output over the
+32-byte little-endian validator index. Anyone can derive these test keys.
+Regenerate interop keys and genesis together. Normal wallet seed recovery
+is unchanged.
+
+Ordered graffiti restarts at the first entry once, when the validator
+replaces its stored file checksum with SHA-512.
+
 ### Connecting the beacon node to gqrl
 
 Build with Go 1.27.5 or newer using Bazel or `hack/go-patched.sh`. The beacon

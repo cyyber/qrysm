@@ -199,29 +199,31 @@ func TestBeaconProposerIndex_OK(t *testing.T) {
 	})
 	require.NoError(t, err)
 
+	// With zero balances the first accepted draw is zero. Independent SHA-512
+	// vectors hit draws 97, 451, 456, 36 and 108, spanning multiple digests.
 	tests := []struct {
 		slot  primitives.Slot
 		index primitives.ValidatorIndex
 	}{
 		{
 			slot:  1,
-			index: 411,
+			index: 1017,
 		},
 		{
 			slot:  5,
-			index: 2017,
+			index: 2020,
 		},
 		{
 			slot:  19,
-			index: 444,
+			index: 852,
 		},
 		{
 			slot:  30,
-			index: 1489,
+			index: 1935,
 		},
 		{
 			slot:  43,
-			index: 1726,
+			index: 208,
 		},
 	}
 
@@ -328,7 +330,7 @@ func TestComputeProposerIndex_Compatibility(t *testing.T) {
 	require.NoError(t, err)
 	for i := uint64(0); i < uint64(params.BeaconConfig().SlotsPerEpoch); i++ {
 		seedWithSlot := append(seed[:], bytesutil.Bytes8(i)...)
-		seedWithSlotHash := hash.Hash(seedWithSlot)
+		seedWithSlotHash := hash.Hash512(seedWithSlot)
 		index, err := ComputeProposerIndex(state, indices, seedWithSlotHash)
 		require.NoError(t, err)
 		proposerIndices = append(proposerIndices, index)
@@ -339,7 +341,7 @@ func TestComputeProposerIndex_Compatibility(t *testing.T) {
 	require.NoError(t, err)
 	for i := uint64(0); i < uint64(params.BeaconConfig().SlotsPerEpoch); i++ {
 		seedWithSlot := append(seed[:], bytesutil.Bytes8(i)...)
-		seedWithSlotHash := hash.Hash(seedWithSlot)
+		seedWithSlotHash := hash.Hash512(seedWithSlot)
 		index, err := computeProposerIndexWithValidators(state.Validators(), indices, seedWithSlotHash)
 		require.NoError(t, err)
 		wantedProposerIndices = append(wantedProposerIndices, index)
@@ -611,11 +613,11 @@ func TestActiveValidatorIndices(t *testing.T) {
 }
 
 func TestComputeProposerIndex(t *testing.T) {
-	seed := bytesutil.ToBytes32([]byte("seed"))
+	seed := bytesutil.ToBytes64([]byte("seed"))
 	type args struct {
 		validators []*qrysmpb.Validator
 		indices    []primitives.ValidatorIndex
-		seed       [32]byte
+		seed       [64]byte
 	}
 	tests := []struct {
 		name      string
@@ -772,13 +774,13 @@ func TestIsIsEligibleForActivation(t *testing.T) {
 	}
 }
 
-func computeProposerIndexWithValidators(validators []*qrysmpb.Validator, activeIndices []primitives.ValidatorIndex, seed [32]byte) (primitives.ValidatorIndex, error) {
+func computeProposerIndexWithValidators(validators []*qrysmpb.Validator, activeIndices []primitives.ValidatorIndex, seed [64]byte) (primitives.ValidatorIndex, error) {
 	length := uint64(len(activeIndices))
 	if length == 0 {
 		return 0, errors.New("empty active indices list")
 	}
 	maxRandomByte := uint64(1<<8 - 1)
-	hashFunc := hash.CustomSHA256Hasher()
+	hashFunc := hash.CustomSHA512Hasher()
 
 	for i := uint64(0); ; i++ {
 		candidateIndex, err := ComputeShuffledIndex(primitives.ValidatorIndex(i%length), length, seed, true /* shuffle */)
@@ -789,8 +791,8 @@ func computeProposerIndexWithValidators(validators []*qrysmpb.Validator, activeI
 		if uint64(candidateIndex) >= uint64(len(validators)) {
 			return 0, errors.New("active index out of range")
 		}
-		b := append(seed[:], bytesutil.Bytes8(i/32)...)
-		randomByte := hashFunc(b)[i%32]
+		b := append(seed[:], bytesutil.Bytes8(i/64)...)
+		randomByte := hashFunc(b)[i%64]
 		v := validators[candidateIndex]
 		var effectiveBal uint64
 		if v != nil {

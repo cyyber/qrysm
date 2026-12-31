@@ -17,6 +17,39 @@ import (
 	"google.golang.org/protobuf/types/known/emptypb"
 )
 
+func TestGetDuties_SelectionSeedLength(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		current, next int
+		valid         bool
+	}{
+		{"both valid", 64, 64, true},
+		{"legacy current", 32, 64, false},
+		{"legacy next", 64, 32, false},
+		{"missing", 0, 64, false},
+		{"oversized", 64, 65, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			node := mock2.NewMockBeaconNodeValidatorClient(gomock.NewController(t))
+			client := &grpcValidatorClient{beaconNodeValidatorClient: node}
+			req := &qrysmpb.DutiesRequest{}
+			resp := &qrysmpb.DutiesResponse{
+				CurrentEpochDuties: []*qrysmpb.DutiesResponse_Duty{{AggregatorSelectionSeed: make([]byte, tc.current)}},
+				NextEpochDuties:    []*qrysmpb.DutiesResponse_Duty{{AggregatorSelectionSeed: make([]byte, tc.next)}},
+			}
+			node.EXPECT().GetDuties(gomock.Any(), req).Return(resp, nil)
+			got, err := client.GetDuties(context.Background(), req)
+			if tc.valid {
+				require.NoError(t, err)
+				require.Equal(t, resp, got)
+				return
+			}
+			require.ErrorContains(t, "invalid aggregator selection seed length", err)
+			require.Equal(t, (*qrysmpb.DutiesResponse)(nil), got)
+		})
+	}
+}
+
 func TestWaitForChainStart_StreamSetupFails(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	defer ctrl.Finish()

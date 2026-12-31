@@ -23,8 +23,8 @@ import (
 func TestRolesAt_AttestationAggregatorUsesDutySeed(t *testing.T) {
 	params.SetupTestConfigCleanup(t)
 	params.OverrideBeaconConfig(params.MainnetConfig())
-	seed := make([]byte, 32)
-	seed[0] = 2 // Fixed vector: validator 7, slot 1, committee 0 is selected.
+	seed := make([]byte, 64)
+	seed[63] = 44 // Fixed vector: validator 7, slot 1, committee 0 is selected.
 	duty := &qrysmpb.DutiesResponse_Duty{
 		PublicKey:    make([]byte, field_params.MLDSA87PubkeyLength),
 		AttesterSlot: 1, ValidatorIndex: 7,
@@ -40,7 +40,7 @@ func TestRolesAt_AttestationAggregatorUsesDutySeed(t *testing.T) {
 		require.DeepEqual(t, []iface.ValidatorRole{iface.RoleAttester, iface.RoleAggregator}, roles[pubKey])
 	}
 	// A refreshed seed changes the role; missing metadata fails closed.
-	for _, seed := range [][]byte{make([]byte, 32), nil} {
+	for _, seed := range [][]byte{make([]byte, 64), make([]byte, 32), nil} {
 		duty.AggregatorSelectionSeed = seed
 		roles, err := v.RolesAt(context.Background(), 1)
 		require.NoError(t, err)
@@ -54,8 +54,8 @@ func TestRolesAt_SyncAggregatorUsesMessageEpochSeedAtBoundary(t *testing.T) {
 	v, m, key, finish := setup(t)
 	defer finish()
 	pubKey := bytesutil.ToBytes2592(key.PublicKey().Marshal())
-	seed := make([]byte, 32)
-	seed[0] = 12 // Fixed vector: validator 7, slot 127, subnet 0 is selected.
+	seed := make([]byte, 64)
+	seed[63] = 75 // Fixed vector: validator 7, slot 127, subnet 0 is selected.
 	duty := &qrysmpb.DutiesResponse_Duty{
 		PublicKey: pubKey[:], ValidatorIndex: 7, AggregatorSelectionSeed: seed,
 	}
@@ -63,16 +63,16 @@ func TestRolesAt_SyncAggregatorUsesMessageEpochSeedAtBoundary(t *testing.T) {
 		CurrentEpochDuties: []*qrysmpb.DutiesResponse_Duty{duty},
 		NextEpochDuties: []*qrysmpb.DutiesResponse_Duty{{
 			PublicKey: pubKey[:], ValidatorIndex: 7, IsSyncCommittee: true,
-			AggregatorSelectionSeed: make([]byte, 32),
+			AggregatorSelectionSeed: make([]byte, 64),
 		}},
 	}
 	m.validatorClient.EXPECT().GetSyncSubcommitteeIndex(gomock.Any(), &qrysmpb.SyncSubcommitteeIndexRequest{
 		PublicKey: pubKey[:], Slot: 127,
-	}).Return(&qrysmpb.SyncSubcommitteeIndexResponse{Indices: []primitives.CommitteeIndex{0}}, nil).Times(3)
+	}).Return(&qrysmpb.SyncSubcommitteeIndexResponse{Indices: []primitives.CommitteeIndex{0}}, nil).Times(4)
 	roles, err := v.RolesAt(context.Background(), 127)
 	require.NoError(t, err)
 	require.DeepEqual(t, []iface.ValidatorRole{iface.RoleSyncCommittee, iface.RoleSyncCommitteeAggregator}, roles[pubKey])
-	for _, seed := range [][]byte{make([]byte, 32), nil} {
+	for _, seed := range [][]byte{make([]byte, 64), make([]byte, 32), nil} {
 		duty.AggregatorSelectionSeed = seed
 		roles, err := v.RolesAt(context.Background(), 127)
 		require.NoError(t, err)
@@ -130,7 +130,7 @@ func TestSubmitAggregateAndProof_ReusesCachedSelectionProof(t *testing.T) {
 	// bytes get submitted, not about the lottery.
 	v.duties = &qrysmpb.DutiesResponse{CurrentEpochDuties: []*qrysmpb.DutiesResponse_Duty{{
 		PublicKey:               pubKeyBytes,
-		AggregatorSelectionSeed: make([]byte, 32),
+		AggregatorSelectionSeed: make([]byte, 64),
 		AttesterSlot:            slot,
 		CommitteeIndex:          3,
 		Committee:               []primitives.ValidatorIndex{0, 1, 2, 3},
@@ -174,7 +174,7 @@ func TestSubmitSignedContributionAndProof_ReusesCachedSelectionProof(t *testing.
 	pubKey := bytesutil.ToBytes2592(pubKeyBytes)
 	v.duties = &qrysmpb.DutiesResponse{CurrentEpochDuties: []*qrysmpb.DutiesResponse_Duty{{
 		PublicKey:               pubKeyBytes,
-		AggregatorSelectionSeed: make([]byte, 32),
+		AggregatorSelectionSeed: make([]byte, 64),
 		ValidatorIndex:          7,
 	}}}
 	m.validatorClient.EXPECT().DomainData(gomock.Any(), gomock.Any()).

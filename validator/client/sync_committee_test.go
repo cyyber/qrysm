@@ -57,7 +57,7 @@ func TestSubmitSyncCommitteeMessage_BadDomainData(t *testing.T) {
 			PublicKey:               validatorKey.PublicKey().Marshal(),
 			Committee:               committee,
 			ValidatorIndex:          validatorIndex,
-			AggregatorSelectionSeed: make([]byte, 32),
+			AggregatorSelectionSeed: make([]byte, 64),
 		},
 	}}
 
@@ -90,7 +90,7 @@ func TestSubmitSyncCommitteeMessage_CouldNotSubmit(t *testing.T) {
 			PublicKey:               validatorKey.PublicKey().Marshal(),
 			Committee:               committee,
 			ValidatorIndex:          validatorIndex,
-			AggregatorSelectionSeed: make([]byte, 32),
+			AggregatorSelectionSeed: make([]byte, 64),
 		},
 	}}
 
@@ -132,7 +132,7 @@ func TestSubmitSyncCommitteeMessage_OK(t *testing.T) {
 			PublicKey:               validatorKey.PublicKey().Marshal(),
 			Committee:               committee,
 			ValidatorIndex:          validatorIndex,
-			AggregatorSelectionSeed: make([]byte, 32),
+			AggregatorSelectionSeed: make([]byte, 64),
 		},
 	}}
 
@@ -191,7 +191,7 @@ func TestSubmitSignedContributionAndProof_GetSyncSubcommitteeIndexFailure(t *tes
 			PublicKey:               validatorKey.PublicKey().Marshal(),
 			Committee:               committee,
 			ValidatorIndex:          validatorIndex,
-			AggregatorSelectionSeed: make([]byte, 32),
+			AggregatorSelectionSeed: make([]byte, 64),
 		},
 	}}
 	defer finish()
@@ -220,7 +220,7 @@ func TestSubmitSignedContributionAndProof_NothingToDo(t *testing.T) {
 			PublicKey:               validatorKey.PublicKey().Marshal(),
 			Committee:               committee,
 			ValidatorIndex:          validatorIndex,
-			AggregatorSelectionSeed: make([]byte, 32),
+			AggregatorSelectionSeed: make([]byte, 64),
 		},
 	}}
 	defer finish()
@@ -249,7 +249,7 @@ func TestSubmitSignedContributionAndProof_BadDomain(t *testing.T) {
 			PublicKey:               validatorKey.PublicKey().Marshal(),
 			Committee:               committee,
 			ValidatorIndex:          validatorIndex,
-			AggregatorSelectionSeed: make([]byte, 32),
+			AggregatorSelectionSeed: make([]byte, 64),
 		},
 	}}
 	defer finish()
@@ -294,7 +294,7 @@ func TestSubmitSignedContributionAndProof_CouldNotGetContribution(t *testing.T) 
 			PublicKey:               validatorKey.PublicKey().Marshal(),
 			Committee:               committee,
 			ValidatorIndex:          validatorIndex,
-			AggregatorSelectionSeed: make([]byte, 32),
+			AggregatorSelectionSeed: make([]byte, 64),
 		},
 	}}
 	defer finish()
@@ -347,7 +347,7 @@ func TestSubmitSignedContributionAndProof_CouldNotSubmitContribution(t *testing.
 			PublicKey:               validatorKey.PublicKey().Marshal(),
 			Committee:               committee,
 			ValidatorIndex:          validatorIndex,
-			AggregatorSelectionSeed: make([]byte, 32),
+			AggregatorSelectionSeed: make([]byte, 64),
 		},
 	}}
 	defer finish()
@@ -428,7 +428,7 @@ func TestSubmitSignedContributionAndProof_Ok(t *testing.T) {
 			PublicKey:               validatorKey.PublicKey().Marshal(),
 			Committee:               committee,
 			ValidatorIndex:          validatorIndex,
-			AggregatorSelectionSeed: make([]byte, 32),
+			AggregatorSelectionSeed: make([]byte, 64),
 		},
 	}}
 	defer finish()
@@ -507,7 +507,7 @@ func TestSubmitSignedContributionAndProof_OncePerPubkeyAndSubcommittee(t *testin
 			PublicKey:               validatorKey.PublicKey().Marshal(),
 			Committee:               committee,
 			ValidatorIndex:          validatorIndex,
-			AggregatorSelectionSeed: make([]byte, 32),
+			AggregatorSelectionSeed: make([]byte, 64),
 		},
 	}}
 	defer finish()

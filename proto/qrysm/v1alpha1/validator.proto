@@ -514,7 +514,7 @@ message DutiesResponse {
 
         // Chain-bound epoch seed for public aggregator selection. Refresh with
         // the duties after a reorganization; signatures do not affect eligibility.
-        bytes aggregator_selection_seed = 9 [(theqrl.qrl.ext.ssz_size) = "32"];
+        bytes aggregator_selection_seed = 9 [(theqrl.qrl.ext.ssz_size) = "64"];
     }
 }
 

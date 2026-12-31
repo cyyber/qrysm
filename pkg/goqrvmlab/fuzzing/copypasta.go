@@ -26,8 +26,6 @@ import (
 	"github.com/theQRL/go-qrl/common"
 	"github.com/theQRL/go-qrl/common/hexutil"
 	"github.com/theQRL/go-qrl/common/math"
-	"github.com/theQRL/go-qrl/rlp"
-	"golang.org/x/crypto/sha3"
 )
 
 // GenesisAlloc specifies the initial state that is part of the genesis block.
@@ -137,7 +135,7 @@ type stJSON struct {
 
 type stPostState struct {
 	Root    common.Hash512 `json:"hash"`
-	Logs    common.Hash    `json:"logs"`
+	Logs    common.Hash512 `json:"logs"`
 	Indexes stIndex        `json:"indexes"`
 }
 
@@ -155,7 +153,7 @@ type stEnv struct {
 	GasLimit     uint64         `json:"currentGasLimit"   gencodec:"required"`
 	Number       uint64         `json:"currentNumber"     gencodec:"required"`
 	Timestamp    uint64         `json:"currentTimestamp"  gencodec:"required"`
-	PreviousHash common.Hash    `json:"previousHash"`
+	PreviousHash common.Hash512 `json:"previousHash"`
 	BaseFee      *big.Int       `json:"currentBaseFee"`
 }
 
@@ -186,11 +184,4 @@ type stTransactionMarshaling struct {
 	Nonce      math.HexOrDecimal64
 	GasLimit   []math.HexOrDecimal64
 	PrivateKey hexutil.Bytes
-}
-
-func rlpHash(x any) (h common.Hash) {
-	hw := sha3.NewLegacyKeccak256()
-	_ = rlp.Encode(hw, x)
-	hw.Sum(h[:0])
-	return h
 }

@@ -210,7 +210,7 @@ func TestSubmitAggregateSelectionProof(t *testing.T) {
 				4,
 				validator.GetAttesterDutiesResponse{
 					Data:                    test.duties,
-					AggregatorSelectionSeed: hexutil.Encode(make([]byte, 32)),
+					AggregatorSelectionSeed: hexutil.Encode(make([]byte, 64)),
 				},
 			).Return(
 				nil,

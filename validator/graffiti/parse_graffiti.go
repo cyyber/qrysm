@@ -18,7 +18,7 @@ const (
 
 // Graffiti is a graffiti container.
 type Graffiti struct {
-	Hash     [32]byte
+	Hash     [64]byte
 	Default  string                               `yaml:"default,omitempty"`
 	Ordered  []string                             `yaml:"ordered,omitempty"`
 	Random   []string                             `yaml:"random,omitempty"`
@@ -54,7 +54,7 @@ func ParseGraffitiFile(f string) (*Graffiti, error) {
 	}
 
 	g.Default = ParseHexGraffiti(g.Default)
-	g.Hash = hash.Hash(yamlFile)
+	g.Hash = hash.Hash512(yamlFile)
 
 	return g, nil
 }

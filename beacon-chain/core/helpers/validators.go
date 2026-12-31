@@ -314,7 +314,7 @@ func BeaconProposerIndexAtSlot(ctx context.Context, state state.ReadOnlyBeaconSt
 	}
 
 	seedWithSlot := append(seed[:], bytesutil.Bytes8(uint64(slot))...)
-	seedWithSlotHash := hash.Hash(seedWithSlot)
+	seedWithSlotHash := hash.Hash512(seedWithSlot)
 
 	indices, err := ActiveValidatorIndices(ctx, state, e)
 	if err != nil {
@@ -329,7 +329,7 @@ func BeaconProposerIndexAtSlot(ctx context.Context, state state.ReadOnlyBeaconSt
 // nolint:dupword
 // Spec pseudocode definition:
 //
-//	def compute_proposer_index(state: BeaconState, indices: Sequence[ValidatorIndex], seed: Bytes32) -> ValidatorIndex:
+//	def compute_proposer_index(state: BeaconState, indices: Sequence[ValidatorIndex], seed: Bytes64) -> ValidatorIndex:
 //	  """
 //	  Return from ``indices`` a random index sampled by effective balance.
 //	  """
@@ -339,18 +339,18 @@ func BeaconProposerIndexAtSlot(ctx context.Context, state state.ReadOnlyBeaconSt
 //	  total = uint64(len(indices))
 //	  while True:
 //	      candidate_index = indices[compute_shuffled_index(i % total, total, seed)]
-//	      random_byte = hash(seed + uint_to_bytes(uint64(i // 32)))[i % 32]
+//	      random_byte = hash(seed + uint_to_bytes(uint64(i // 64)))[i % 64]
 //	      effective_balance = state.validators[candidate_index].effective_balance
 //	      if effective_balance * MAX_RANDOM_BYTE >= MAX_EFFECTIVE_BALANCE * random_byte:
 //	          return candidate_index
 //	      i += 1
-func ComputeProposerIndex(bState state.ReadOnlyValidators, activeIndices []primitives.ValidatorIndex, seed [32]byte) (primitives.ValidatorIndex, error) {
+func ComputeProposerIndex(bState state.ReadOnlyValidators, activeIndices []primitives.ValidatorIndex, seed [64]byte) (primitives.ValidatorIndex, error) {
 	length := uint64(len(activeIndices))
 	if length == 0 {
 		return 0, errors.New("empty active indices list")
 	}
 	maxRandomByte := uint64(1<<8 - 1)
-	hashFunc := hash.CustomSHA256Hasher()
+	hashFunc := hash.CustomSHA512Hasher()
 
 	for i := uint64(0); ; i++ {
 		candidateIndex, err := ComputeShuffledIndex(primitives.ValidatorIndex(i%length), length, seed, true /* shuffle */)
@@ -361,8 +361,8 @@ func ComputeProposerIndex(bState state.ReadOnlyValidators, activeIndices []primi
 		if uint64(candidateIndex) >= uint64(bState.NumValidators()) {
 			return 0, errors.New("active index out of range")
 		}
-		b := append(seed[:], bytesutil.Bytes8(i/32)...)
-		randomByte := hashFunc(b)[i%32]
+		b := append(seed[:], bytesutil.Bytes8(i/64)...)
+		randomByte := hashFunc(b)[i%64]
 		v, err := bState.ValidatorAtIndexReadOnly(candidateIndex)
 		if err != nil {
 			return 0, err

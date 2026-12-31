@@ -25,7 +25,23 @@ type grpcValidatorClient struct {
 }
 
 func (c *grpcValidatorClient) GetDuties(ctx context.Context, in *qrysmpb.DutiesRequest) (*qrysmpb.DutiesResponse, error) {
-	return c.beaconNodeValidatorClient.GetDuties(ctx, in)
+	resp, err := c.beaconNodeValidatorClient.GetDuties(ctx, in)
+	if err != nil {
+		return nil, err
+	}
+	if resp == nil {
+		return nil, errors.New("empty duties response")
+	}
+	// Protobuf does not enforce the SSZ size. Reject incompatible seeds
+	// before the validator caches duties for either epoch.
+	for _, duties := range [][]*qrysmpb.DutiesResponse_Duty{resp.CurrentEpochDuties, resp.NextEpochDuties} {
+		for _, duty := range duties {
+			if n := len(duty.GetAggregatorSelectionSeed()); n != 64 {
+				return nil, errors.Errorf("invalid aggregator selection seed length: got %d, want 64", n)
+			}
+		}
+	}
+	return resp, nil
 }
 
 func (c *grpcValidatorClient) CheckDoppelGanger(ctx context.Context, in *qrysmpb.DoppelGangerRequest) (*qrysmpb.DoppelGangerResponse, error) {

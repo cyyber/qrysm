@@ -12,7 +12,6 @@ import (
 	"github.com/minio/sha256-simd"
 	fastssz "github.com/prysmaticlabs/fastssz"
 	"github.com/theQRL/qrysm/encoding/bytesutil"
-	"golang.org/x/crypto/sha3"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -54,66 +53,9 @@ func Hash512(data []byte) [64]byte {
 	return sha512.Sum512(data)
 }
 
-// CustomSHA512Hasher returns the hash function of the SSZ hash tree in the
-// form that CustomSHA256Hasher returns its function.
+// CustomSHA512Hasher returns the SHA-512 function for SSZ and validator duties.
 func CustomSHA512Hasher() func([]byte) [64]byte {
 	return Hash512
-}
-
-// CustomSHA256Hasher returns a hash function that uses
-// an enclosed hasher. This is not safe for concurrent
-// use as the same hasher is being called throughout.
-//
-// Note: that this method is only more performant over
-// hashutil.Hash if the callback is used more than 5 times.
-func CustomSHA256Hasher() func([]byte) [32]byte {
-	hasher, ok := sha256Pool.Get().(hash.Hash)
-	if !ok {
-		hasher = sha256.New()
-	} else {
-		hasher.Reset()
-	}
-	var h [32]byte
-
-	return func(data []byte) [32]byte {
-		// The hash interface never returns an error, for that reason
-		// we are not handling the error below. For reference, it is
-		// stated here https://golang.org/pkg/hash/#Hash
-
-		// #nosec G104
-		hasher.Write(data)
-		hasher.Sum(h[:0])
-		hasher.Reset()
-
-		return h
-	}
-}
-
-var keccak256Pool = sync.Pool{New: func() any {
-	return sha3.NewLegacyKeccak256()
-}}
-
-// Keccak256 defines a function which returns the Keccak-256/SHA3
-// hash of the data passed in.
-func Keccak256(data []byte) [32]byte {
-	var b [32]byte
-
-	h, ok := keccak256Pool.Get().(hash.Hash)
-	if !ok {
-		h = sha3.NewLegacyKeccak256()
-	}
-	defer keccak256Pool.Put(h)
-	h.Reset()
-
-	// The hash interface never returns an error, for that reason
-	// we are not handling the error below. For reference, it is
-	// stated here https://golang.org/pkg/hash/#Hash
-
-	// #nosec G104
-	h.Write(data)
-	h.Sum(b[:0])
-
-	return b
 }
 
 // Proto hashes a protocol buffer message using sha512.

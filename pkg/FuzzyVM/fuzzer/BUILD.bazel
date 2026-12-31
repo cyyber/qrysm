@@ -18,7 +18,6 @@ go_library(
         "@com_github_theqrl_go_qrl//core/vm",
         "@com_github_theqrl_go_qrl//qrl/tracers/logger",
         "@com_github_theqrl_go_qrl//tests",
-        "@org_golang_x_crypto//sha3",
     ],
 )
 
@@ -29,6 +28,7 @@ go_test(
     deps = [
         "//pkg/FuzzyVM/filler",
         "//pkg/FuzzyVM/generator",
+        "//pkg/goqrvmlab/fuzzing",
         "@com_github_theqrl_go_qrl//common",
     ],
 )

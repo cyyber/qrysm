@@ -19,6 +19,7 @@ package fuzzer
 
 import (
 	"bytes"
+	"crypto/sha3"
 	"encoding/binary"
 	"encoding/json"
 	"fmt"
@@ -36,7 +37,6 @@ import (
 	"github.com/theQRL/qrysm/pkg/FuzzyVM/filler"
 	"github.com/theQRL/qrysm/pkg/FuzzyVM/generator"
 	"github.com/theQRL/qrysm/pkg/goqrvmlab/fuzzing"
-	"golang.org/x/crypto/sha3"
 )
 
 var (
@@ -196,7 +196,7 @@ func randTestName(data []byte) string {
 }
 
 func hash(test *fuzzing.GeneralStateTest) []byte {
-	h := sha3.New256()
+	h := sha3.New512()
 	encoder := json.NewEncoder(h)
 	if err := encoder.Encode(test); err != nil {
 		panic(fmt.Sprintf("Could not hash state test: %v", err))
