@@ -158,14 +158,14 @@ func BenchmarkBeaconState(b *testing.B) {
 	pbState, err := statenative.ProtobufBeaconStateZond(testState.ToProtoUnsafe())
 	require.NoError(b, err)
 
-	b.Run("Vectorized SHA256", func(b *testing.B) {
+	b.Run("Vectorized SHA3-512", func(b *testing.B) {
 		st, err := statenative.InitializeFromProtoUnsafeZond(pbState)
 		require.NoError(b, err)
 		_, err = st.HashTreeRoot(context.Background())
 		assert.NoError(b, err)
 	})
 
-	b.Run("Current SHA256", func(b *testing.B) {
+	b.Run("Current SHA3-512", func(b *testing.B) {
 		_, err := pbState.HashTreeRoot()
 		require.NoError(b, err)
 	})

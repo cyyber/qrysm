@@ -123,19 +123,15 @@ function get_qrysm_version() {
 }
 
 function verify() {
-    file=$1
+    local file=$1 digest
 
     skip=${QRYSM_ALLOW_UNVERIFIED_BINARIES-0}
     if [[ $skip == 1 ]]; then
         return 0
     fi
-    checkSum="shasum -a 256"
-    hash shasum 2>/dev/null || {
-        checkSum="sha256sum"
-        hash sha256sum 2>/dev/null || {
-            echo >&2 "SHA checksum utility not available. Either install one (shasum or sha256sum) or run with QRYSM_ALLOW_UNVERIFIED_BINARIES=1."
-            exit 1
-        }
+    command -v openssl >/dev/null || {
+        echo >&2 "OpenSSL with SHA3-512 support is required to check Qrysm downloads."
+        exit 1
     }
     hash gpg 2>/dev/null || {
         echo >&2 "gpg is not available. Either install it or run with QRYSM_ALLOW_UNVERIFIED_BINARIES=1."
@@ -144,16 +140,13 @@ function verify() {
 
     color "37" "Verifying binary integrity."
 
-    # TODO(now.youtrack.cloud/issue/TQ-1)
+    digest=$(openssl dgst -sha3-512 -r "$file") || failed_verification
+    digest=${digest%% *}
+    [[ $digest =~ ^[0-9a-f]{128}$ ]] || failed_verification
+    printf '%s\n' "$digest" | cmp -s - "$file.sha3-512" || failed_verification
+
     gpg --list-keys "$THEQRL_SIGNING_KEY" >/dev/null 2>&1 || gpg --keyserver hkps://keys.openpgp.org --recv-keys "$THEQRL_SIGNING_KEY"
-    (
-        cd "$wrapper_dir"
-        $checkSum -c "${file}.sha256" || failed_verification
-    )
-    (
-        cd "$wrapper_dir"
-        gpg -u "$THEQRL_SIGNING_KEY" --verify "${file}.sig" "$file" || failed_verification
-    )
+    gpg -u "$THEQRL_SIGNING_KEY" --verify "$file.sig" "$file" || failed_verification
 
     color "32;1" "Verified ${file} has been signed by the QRL."
 }
@@ -177,78 +170,6 @@ get_qrysm_version
 
 color "37" "Latest Qrysm version is $qrysm_version."
 
-BEACON_CHAIN_REAL="${wrapper_dir}/beacon-chain-${qrysm_version}-${system}-${arch}"
-VALIDATOR_REAL="${wrapper_dir}/validator-${qrysm_version}-${system}-${arch}"
-CLIENT_STATS_REAL="${wrapper_dir}/client-stats-${qrysm_version}-${system}-${arch}"
-
-if [[ $1 == beacon-chain ]]; then
-    if [[ ! -x $BEACON_CHAIN_REAL ]]; then
-        color "34" "Downloading beacon chain@${qrysm_version} to ${BEACON_CHAIN_REAL} (${reason})"
-        file=beacon-chain-${qrysm_version}-${system}-${arch}
-        # TODO(now.youtrack.cloud/issue/TQ-1)
-        #res=$(curl -w '%{http_code}\n' -f -L "https://prysmaticlabs.com/releases/${file}"  -o "$BEACON_CHAIN_REAL" | ( grep 404 || true ) )
-        res=$(curl -w '%{http_code}\n' -f -L "https://github.com/theQRL/qrysm/releases/download/${qrysm_version}/${file}"  -o "$BEACON_CHAIN_REAL" | ( grep 404 || true ) )
-        if [[ $res == 404 ]];then
-            echo "No qrysm beacon chain found for ${qrysm_version},(${file}) exit"
-            exit 1
-        fi
-        # TODO(now.youtrack.cloud/issue/TQ-1)
-        #curl --silent -L "https://prysmaticlabs.com/releases/${file}.sha256" -o "${wrapper_dir}/${file}.sha256"
-        #curl --silent -L "https://prysmaticlabs.com/releases/${file}.sig" -o "${wrapper_dir}/${file}.sig"
-        curl --silent -L "https://github.com/theQRL/qrysm/releases/download/${qrysm_version}/${file}.sha256" -o "${wrapper_dir}/${file}.sha256"
-        curl --silent -L "https://github.com/theQRL/qrysm/releases/download/${qrysm_version}/${file}.sig" -o "${wrapper_dir}/${file}.sig"
-        chmod +x "$BEACON_CHAIN_REAL"
-    else
-        color "37" "Beacon chain is up to date."
-    fi
-fi
-
-if [[ $1 == validator ]]; then
-    if [[ ! -x $VALIDATOR_REAL ]]; then
-        color "34" "Downloading validator@${qrysm_version} to ${VALIDATOR_REAL} (${reason})"
-
-        file=validator-${qrysm_version}-${system}-${arch}
-        # TODO(now.youtrack.cloud/issue/TQ-1)
-        #res=$(curl -w '%{http_code}\n' -f -L "https://prysmaticlabs.com/releases/${file}" -o "$VALIDATOR_REAL" | ( grep 404 || true ) )
-        res=$(curl -w '%{http_code}\n' -f -L "https://github.com/theQRL/qrysm/releases/download/${qrysm_version}/${file}" -o "$VALIDATOR_REAL" | ( grep 404 || true ) )
-        if [[ $res == 404 ]];then
-            echo "No qrysm validator found for ${qrysm_version}, (${file}) exit"
-            exit 1
-        fi
-        # TODO(now.youtrack.cloud/issue/TQ-1)
-        #curl --silent -L "https://prysmaticlabs.com/releases/${file}.sha256" -o "${wrapper_dir}/${file}.sha256"
-        #curl --silent -L "https://prysmaticlabs.com/releases/${file}.sig" -o "${wrapper_dir}/${file}.sig"
-        curl --silent -L "https://github.com/theQRL/qrysm/releases/download/${qrysm_version}/${file}.sha256" -o "${wrapper_dir}/${file}.sha256"
-        curl --silent -L "https://github.com/theQRL/qrysm/releases/download/${qrysm_version}/${file}.sig" -o "${wrapper_dir}/${file}.sig"
-        chmod +x "$VALIDATOR_REAL"
-    else
-        color "37" "Validator is up to date."
-    fi
-fi
-
-if [[ $1 == client-stats ]]; then
-    if [[ ! -x $CLIENT_STATS_REAL ]]; then
-        color "34" "Downloading client-stats@${qrysm_version} to ${CLIENT_STATS_REAL} (${reason})"
-
-        file=client-stats-${qrysm_version}-${system}-${arch}
-        # TODO(now.youtrack.cloud/issue/TQ-1)
-        #res=$(curl -w '%{http_code}\n' -f -L "https://prysmaticlabs.com/releases/${file}" -o "$CLIENT_STATS_REAL" | ( grep 404 || true ) )
-        res=$(curl -w '%{http_code}\n' -f -L "https://github.com/theQRL/qrysm/releases/download/${qrysm_version}/${file}" -o "$CLIENT_STATS_REAL" | ( grep 404 || true ) )
-        if [[ $res == 404 ]];then
-            echo "No qrysm client stats found for ${qrysm_version},(${file}) exit"
-            exit 1
-        fi
-        # TODO(now.youtrack.cloud/issue/TQ-1)
-        #curl --silent -L "https://prysmaticlabs.com/releases/${file}.sha256" -o "${wrapper_dir}/${file}.sha256"
-        #curl --silent -L "https://prysmaticlabs.com/releases/${file}.sig" -o "${wrapper_dir}/${file}.sig"
-        curl --silent -L "https://github.com/theQRL/qrysm/releases/download/${qrysm_version}/${file}.sha256" -o "${wrapper_dir}/${file}.sha256"
-        curl --silent -L "https://github.com/theQRL/qrysm/releases/download/${qrysm_version}/${file}.sig" -o "${wrapper_dir}/${file}.sig"
-        chmod +x "$CLIENT_STATS_REAL"
-    else
-        color "37" "Client-stats is up to date."
-    fi
-fi
-
 if [[ $1 == slasher ]]; then
     # // TODO(now.youtrack.cloud/issue/TQ-1)
     color "41" "The slasher binary is no longer available. Please use the --slasher flag with your beacon node. See: https://docs.prylabs.network/docs/prysm-usage/slasher/"
@@ -256,18 +177,10 @@ if [[ $1 == slasher ]]; then
 fi
 
 case $1 in
-beacon-chain)
-    readonly process=$BEACON_CHAIN_REAL
+beacon-chain|validator|client-stats)
+    readonly asset="${1}-${qrysm_version}-${system}-${arch}"
+    readonly process="${wrapper_dir}/${asset}"
     ;;
-
-validator)
-    readonly process=$VALIDATOR_REAL
-    ;;
-
-client-stats)
-    readonly process=$CLIENT_STATS_REAL
-    ;;
-
 *)
     color "31" "Process '$1' is not found!"
     color "31" "Usage: ./qrysm.sh PROCESS FLAGS."
@@ -277,7 +190,18 @@ client-stats)
     ;;
 esac
 
+if [[ ! -x $process || ! -f $process.sha3-512 || ! -f $process.sig ]]; then
+    color "34" "Downloading $1@${qrysm_version} to ${process} (${reason})"
+    url="https://github.com/theQRL/qrysm/releases/download/${qrysm_version}/${asset}"
+    curl -fsSL "$url.sha3-512" -o "$process.sha3-512"
+    curl -fsSL "$url.sig" -o "$process.sig"
+    curl -fL "$url" -o "$process"
+else
+    color "37" "$1 is up to date."
+fi
+
 verify "$process"
+[[ -x $process ]] || chmod +x "$process"
 
 if [[ "$#" -gt 1 ]] && [[ $2 == --download-only ]]; then
     color "37" "Only download operation is requested, done."

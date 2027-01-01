@@ -226,9 +226,9 @@ func merkleRootFromBranch(leaf [64]byte, branch [][64]byte, index uint64) [64]by
 	for i, l := range branch {
 		ithBit := (index >> i) & 0x1
 		if ithBit == 1 {
-			root = hash.Hash(append(l[:], root[:]...))
+			root = hash.Hash512(append(l[:], root[:]...))
 		} else {
-			root = hash.Hash(append(root[:], l[:]...))
+			root = hash.Hash512(append(root[:], l[:]...))
 		}
 	}
 	return root

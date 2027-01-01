@@ -8,7 +8,6 @@ go_library(
     deps = [
         "//encoding/bytesutil",
         "@com_github_minio_highwayhash//:highwayhash",
-        "@com_github_minio_sha256_simd//:sha256-simd",
         "@com_github_prysmaticlabs_fastssz//:fastssz",
         "@org_golang_google_protobuf//proto",
     ],
@@ -20,6 +19,7 @@ go_test(
     srcs = ["hash_test.go"],
     deps = [
         ":hash",
+        "//config/fieldparams",
         "//proto/qrysm/v1alpha1",
         "//proto/testing",
         "//testing/assert",

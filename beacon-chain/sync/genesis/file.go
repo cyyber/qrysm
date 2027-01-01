@@ -43,7 +43,7 @@ func (fi *FileInitializer) Initialize(ctx context.Context, d db.Database) error 
 		return errors.Wrapf(err, "error reading state file %s for checkpoint sync init", fi.statePath)
 	}
 	log.WithField(
-		"hash", fmt.Sprintf("%#x", hash.FastSum256(serState)),
+		"hash", fmt.Sprintf("%#x", hash.Hash512(serState)),
 	).Info("Loading genesis state from disk.")
 	return d.LoadGenesis(ctx, serState)
 }

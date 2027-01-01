@@ -35,6 +35,18 @@ is unchanged.
 Ordered graffiti restarts at the first entry once, when the validator
 replaces its stored file checksum with SHA3-512.
 
+### Release checksums
+
+Each release binary has a `.sha3-512` file containing its SHA3-512 digest
+as 128 lowercase hexadecimal digits followed by a single LF. The download
+scripts require OpenSSL with SHA3-512 support on `PATH`. The Bash launcher
+also verifies the detached GPG signature. The Windows launchers check
+the digest only.
+
+Publish the checksum files alongside the binaries before distributing
+these launchers. For older releases with only SHA-256 checksums, use the
+launcher from the matching release.
+
 ### Connecting the beacon node to gqrl
 
 Build with Go 1.27.5 or newer using Bazel or `hack/go-patched.sh`. The beacon

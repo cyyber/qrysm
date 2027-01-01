@@ -62,9 +62,17 @@ commands:
           cp bazel-bin/cmd/validator/validator_/validator<< parameters.file_extension >> /tmp/validator-${CIRCLE_TAG}-<< parameters.platform >><< parameters.file_extension >>
           cp bazel-bin/cmd/staking-deposit-cli/deposit/deposit_/deposit<< parameters.file_extension >> /tmp/deposit-${CIRCLE_TAG}-<< parameters.platform >><< parameters.file_extension >>
 
-          (cd /tmp && sha256sum beacon-chain-${CIRCLE_TAG}-<< parameters.platform >><< parameters.file_extension >> > beacon-chain-${CIRCLE_TAG}-<< parameters.platform >><< parameters.file_extension >>.sha256)
-          (cd /tmp && sha256sum validator-${CIRCLE_TAG}-<< parameters.platform >><< parameters.file_extension >> > validator-${CIRCLE_TAG}-<< parameters.platform >><< parameters.file_extension >>.sha256)
-          (cd /tmp && sha256sum deposit-${CIRCLE_TAG}-<< parameters.platform >><< parameters.file_extension >> > deposit-${CIRCLE_TAG}-<< parameters.platform >><< parameters.file_extension >>.sha256)
+          # Each sidecar contains only the lowercase SHA3-512 digest and a newline.
+          if [[ $(uname -s) == Darwin ]]; then
+            export PATH="$(brew --prefix openssl@3)/bin:$PATH"
+          fi
+          for name in beacon-chain validator deposit; do
+            artifact="/tmp/${name}-${CIRCLE_TAG}-<< parameters.platform >><< parameters.file_extension >>"
+            digest=$(openssl dgst -sha3-512 -r "$artifact")
+            digest=${digest%% *}
+            [[ $digest =~ ^[0-9a-f]{128}$ ]] || exit 1
+            printf '%s\n' "$digest" > "$artifact.sha3-512"
+          done
 
           echo -n "$GPG_KEY" | base64 --decode | gpg --import
           gpg -o /tmp/beacon-chain-${CIRCLE_TAG}-<< parameters.platform >><< parameters.file_extension >>.sig --default-key 28580FDD99DA68203ABCE4205EA04E4E0FAC11B6 --sign --detach-sig /tmp/beacon-chain-${CIRCLE_TAG}-<< parameters.platform >><< parameters.file_extension >>
@@ -72,13 +80,13 @@ commands:
           gpg -o /tmp/deposit-${CIRCLE_TAG}-<< parameters.platform >><< parameters.file_extension >>.sig --default-key 28580FDD99DA68203ABCE4205EA04E4E0FAC11B6 --sign --detach-sig /tmp/deposit-${CIRCLE_TAG}-<< parameters.platform >><< parameters.file_extension >>
 
           ./hack/upload-github-release-asset.sh github_api_token=$GITHUB_TOKEN owner=theQRL repo=qrysm tag=${CIRCLE_TAG} filename=/tmp/beacon-chain-${CIRCLE_TAG}-<< parameters.platform >><< parameters.file_extension >>
-          ./hack/upload-github-release-asset.sh github_api_token=$GITHUB_TOKEN owner=theQRL repo=qrysm tag=${CIRCLE_TAG} filename=/tmp/beacon-chain-${CIRCLE_TAG}-<< parameters.platform >><< parameters.file_extension >>.sha256
+          ./hack/upload-github-release-asset.sh github_api_token=$GITHUB_TOKEN owner=theQRL repo=qrysm tag=${CIRCLE_TAG} filename=/tmp/beacon-chain-${CIRCLE_TAG}-<< parameters.platform >><< parameters.file_extension >>.sha3-512
           ./hack/upload-github-release-asset.sh github_api_token=$GITHUB_TOKEN owner=theQRL repo=qrysm tag=${CIRCLE_TAG} filename=/tmp/beacon-chain-${CIRCLE_TAG}-<< parameters.platform >><< parameters.file_extension >>.sig
           ./hack/upload-github-release-asset.sh github_api_token=$GITHUB_TOKEN owner=theQRL repo=qrysm tag=${CIRCLE_TAG} filename=/tmp/validator-${CIRCLE_TAG}-<< parameters.platform >><< parameters.file_extension >>
-          ./hack/upload-github-release-asset.sh github_api_token=$GITHUB_TOKEN owner=theQRL repo=qrysm tag=${CIRCLE_TAG} filename=/tmp/validator-${CIRCLE_TAG}-<< parameters.platform >><< parameters.file_extension >>.sha256
+          ./hack/upload-github-release-asset.sh github_api_token=$GITHUB_TOKEN owner=theQRL repo=qrysm tag=${CIRCLE_TAG} filename=/tmp/validator-${CIRCLE_TAG}-<< parameters.platform >><< parameters.file_extension >>.sha3-512
           ./hack/upload-github-release-asset.sh github_api_token=$GITHUB_TOKEN owner=theQRL repo=qrysm tag=${CIRCLE_TAG} filename=/tmp/validator-${CIRCLE_TAG}-<< parameters.platform >><< parameters.file_extension >>.sig
           ./hack/upload-github-release-asset.sh github_api_token=$GITHUB_TOKEN owner=theQRL repo=qrysm tag=${CIRCLE_TAG} filename=/tmp/deposit-${CIRCLE_TAG}-<< parameters.platform >><< parameters.file_extension >>
-          ./hack/upload-github-release-asset.sh github_api_token=$GITHUB_TOKEN owner=theQRL repo=qrysm tag=${CIRCLE_TAG} filename=/tmp/deposit-${CIRCLE_TAG}-<< parameters.platform >><< parameters.file_extension >>.sha256
+          ./hack/upload-github-release-asset.sh github_api_token=$GITHUB_TOKEN owner=theQRL repo=qrysm tag=${CIRCLE_TAG} filename=/tmp/deposit-${CIRCLE_TAG}-<< parameters.platform >><< parameters.file_extension >>.sha3-512
           ./hack/upload-github-release-asset.sh github_api_token=$GITHUB_TOKEN owner=theQRL repo=qrysm tag=${CIRCLE_TAG} filename=/tmp/deposit-${CIRCLE_TAG}-<< parameters.platform >><< parameters.file_extension >>.sig
 
 jobs:
@@ -134,7 +142,7 @@ jobs:
       - *set_bazelrc
       - run: |
           brew install gpg
-          brew install coreutils # required for sha256sum cmd
+          brew install openssl@3
           rm -rf /tmp/bazel-cache/output-root/install
           bin/bazel build --config=release //cmd/beacon-chain //cmd/validator //cmd/staking-deposit-cli/deposit
       - prepare-publish-artifacts:

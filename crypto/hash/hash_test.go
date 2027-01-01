@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	fuzz "github.com/google/gofuzz"
+	fieldparams "github.com/theQRL/qrysm/config/fieldparams"
 	"github.com/theQRL/qrysm/crypto/hash"
 	qrysmpb "github.com/theQRL/qrysm/proto/qrysm/v1alpha1"
 	pb "github.com/theQRL/qrysm/proto/testing"
@@ -12,25 +13,20 @@ import (
 	"github.com/theQRL/qrysm/testing/require"
 )
 
-func TestHash(t *testing.T) {
-	hashOf0 := [32]byte{110, 52, 11, 156, 255, 179, 122, 152, 156, 165, 68, 230, 187, 120, 10, 44, 120, 144, 29, 63, 179, 55, 56, 118, 133, 17, 163, 6, 23, 175, 160, 29}
-	h := hash.Hash([]byte{0})
-	assert.Equal(t, hashOf0, h)
-
-	hashOf1 := [32]byte{75, 245, 18, 47, 52, 69, 84, 197, 59, 222, 46, 187, 140, 210, 183, 227, 209, 96, 10, 214, 49, 195, 133, 165, 215, 204, 226, 60, 119, 133, 69, 154}
-	h = hash.Hash([]byte{1})
-	assert.Equal(t, hashOf1, h)
-	assert.Equal(t, false, hashOf0 == hashOf1)
-}
-
 func TestHash512_SHA3_512(t *testing.T) {
-	got := hash.Hash512([]byte("abc"))
-	require.Equal(t, "b751850b1a57168a5693cd924b6b096e08f621827444f70d884f5d0240d2712e10e116e9192af3c91a7ec57647e3934057340b4cf408d5a56592f8274eec53f0", hex.EncodeToString(got[:]))
+	for _, tc := range []struct{ input, digest string }{
+		{"\x00", "7127aab211f82a18d06cf7578ff49d5089017944139aa60d8bee057811a15fb55a53887600a3eceba004de51105139f32506fe5b53e1913bfa6b32e716fe97da"},
+		{"\x01", "c46af35fa4594a247543c33e52e17572f94c48d2bdc42e0a2e861b805a28820e762a493b9d2660247198bae31ac510903c282ee224f15003cfdfaf402a19cb91"},
+		{"abc", "b751850b1a57168a5693cd924b6b096e08f621827444f70d884f5d0240d2712e10e116e9192af3c91a7ec57647e3934057340b4cf408d5a56592f8274eec53f0"},
+	} {
+		got := hash.Hash512([]byte(tc.input))
+		require.Equal(t, tc.digest, hex.EncodeToString(got[:]), "input %x", tc.input)
+	}
 }
 
-func BenchmarkHash(b *testing.B) {
+func BenchmarkHash512(b *testing.B) {
 	for b.Loop() {
-		hash.Hash([]byte("abc"))
+		hash.Hash512([]byte("abc"))
 	}
 }
 
@@ -68,20 +64,20 @@ func TestHashProtoFuzz(t *testing.T) {
 
 func BenchmarkHashProto(b *testing.B) {
 	att := &qrysmpb.Attestation{
-		AggregationBits: nil,
+		AggregationBits: []byte{0x03}, // One participant followed by the SSZ delimiter.
 		Data: &qrysmpb.AttestationData{
 			Slot:            5,
 			CommitteeIndex:  3,
-			BeaconBlockRoot: []byte{},
-			Source:          nil,
-			Target:          nil,
+			BeaconBlockRoot: make([]byte, fieldparams.RootLength),
+			Source:          &qrysmpb.Checkpoint{Root: make([]byte, fieldparams.RootLength)},
+			Target:          &qrysmpb.Checkpoint{Root: make([]byte, fieldparams.RootLength)},
 		},
-		Signatures: nil,
+		Signatures: [][]byte{make([]byte, fieldparams.MLDSA87SignatureLength)},
 	}
 
 	for b.Loop() {
 		if _, err := hash.Proto(att); err != nil {
-			b.Log(err)
+			b.Fatal(err)
 		}
 	}
 }

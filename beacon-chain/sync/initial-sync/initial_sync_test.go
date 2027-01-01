@@ -204,7 +204,7 @@ func connectPeer(t *testing.T, host *p2pt.TestP2P, datum *peerData, peerStatus *
 			blk.Block.ParentRoot = parentRoot[:]
 			// If forked peer, give a different parent root.
 			if datum.forkedPeer {
-				newRoot := hash.Hash(parentRoot[:])
+				newRoot := hash.Hash512(parentRoot[:])
 				blk.Block.ParentRoot = newRoot[:]
 			}
 			ret = append(ret, blk)

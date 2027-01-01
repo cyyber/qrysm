@@ -2,7 +2,7 @@ package async_test
 
 import (
 	"crypto/rand"
-	"crypto/sha256"
+	"crypto/sha3"
 	"sync"
 	"testing"
 
@@ -15,7 +15,7 @@ var input [][]byte
 
 const (
 	benchmarkElements    = 65536
-	benchmarkElementSize = 32
+	benchmarkElementSize = 64
 	benchmarkHashRuns    = 128
 )
 
@@ -33,10 +33,10 @@ func init() {
 // hash repeatedly hashes the data passed to it
 func hash(input [][]byte) [][]byte {
 	output := make([][]byte, len(input))
+	copy(output, input)
 	for i := range input {
-		copy(output, input)
 		for range benchmarkHashRuns {
-			hash := sha256.Sum256(output[i])
+			hash := sha3.Sum512(output[i])
 			output[i] = hash[:]
 		}
 	}

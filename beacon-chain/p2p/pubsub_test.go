@@ -2,7 +2,6 @@ package p2p
 
 import (
 	"context"
-	"crypto/sha256"
 	"fmt"
 	"sync"
 	"sync/atomic"
@@ -80,12 +79,9 @@ func TestPubSub_RepublishAfterIgnoreIsDelivered(t *testing.T) {
 		t.Cleanup(func() { require.NoError(t, h.Close()) })
 		return h
 	}
-	// Content-derived message ids, like MsgID, so that re-publishing the same
-	// bytes yields the same id (the default id is per-publish and would never
-	// collide).
+	// Use the same SHA3-512 message ID on both hosts so a republish has the same ID.
 	msgID := func(pmsg *pubsubpb.Message) string {
-		h := sha256.Sum256(append([]byte(pmsg.GetTopic()), pmsg.GetData()...))
-		return string(h[:20])
+		return postAltairMsgID(pmsg, 0)
 	}
 	newPubSub := func(h host.Host) *pubsub.PubSub {
 		ps, err := pubsub.NewGossipSub(ctx, h,

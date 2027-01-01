@@ -14,7 +14,6 @@ import (
 	"github.com/theQRL/qrysm/consensus-types/blocks"
 	"github.com/theQRL/qrysm/consensus-types/primitives"
 	"github.com/theQRL/qrysm/crypto/hash"
-	"github.com/theQRL/qrysm/encoding/bytesutil"
 	enginev1 "github.com/theQRL/qrysm/proto/engine/v1"
 	qrysmpb "github.com/theQRL/qrysm/proto/qrysm/v1alpha1"
 	"github.com/theQRL/qrysm/testing/assert"
@@ -524,10 +523,16 @@ func TestForkChoice_RemoveEquivocating(t *testing.T) {
 func indexToHash(i uint64) [64]byte {
 	var b [8]byte
 	binary.LittleEndian.PutUint64(b[:], i)
-	// The roots only have to differ. SHA-256, padded, keeps the order of the
-	// roots, which decides ties between nodes of equal weight.
-	h := hash.Hash(b[:])
-	return bytesutil.ToBytes64(h[:])
+	root := hash.Hash512(b[:])
+	// Equal-weight fixtures need 2 to sort after 1 and 3, 5 after 6, and 9
+	// after 10. Set their ordering explicitly in these synthetic roots.
+	switch i {
+	case 2, 5, 9:
+		root[0] = 1
+	case 1, 3, 6, 10:
+		root[0] = 0
+	}
+	return root
 }
 
 func TestForkChoice_UpdateJustifiedAndFinalizedCheckpoints(t *testing.T) {

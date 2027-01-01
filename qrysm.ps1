@@ -23,13 +23,13 @@ To automatically restart crashed processes:
   Remove-Item env:QRYSM_AUTORESTART
 "@;
 
-    exit;
+    exit 1;
 }
 
 # 64bit check.
 if (-not [Environment]::Is64BitOperatingSystem) {
     Write-Host "ERROR: qrysm is only supported on 64-bit Operating Systems" -ForegroundColor Red;
-    exit;
+    exit 1;
 }
 
 # Create directory for us to download our binaries to, if it not yet exists.
@@ -44,18 +44,14 @@ if (Test-Path env:USE_QRYSM_VERSION) {
 }
 else {
     try {
-        # TODO(now.youtrack.cloud/issue/TQ-1)
-        #$response = Invoke-WebRequest -Uri "https://prysmaticlabs.com/releases/latest";
-        #$version = $response.Content.Trim();
-        $version = "v0.1.1";
-
-
+        $version = (Invoke-RestMethod -Uri "https://api.github.com/repos/theQRL/qrysm/releases/latest" -ErrorAction Stop).tag_name
+        if (-not $version) { throw "Missing release tag" }
         Write-Host "Using (latest) qrysm version: $version";
     }
     catch {
         Write-Host "ERROR: Failed to get the latest version:" -ForegroundColor Red;
         Write-Host "  $($_.Exception.Message)" -ForegroundColor Red;
-        exit;
+        exit 1;
     }
 }
 
@@ -63,40 +59,41 @@ else {
 $fileName = "$($args[0])-$version-windows-amd64.exe";
 $folderBin = "$folderDist\$fileName";
 
-if ((Test-Path $folderBin) -and (Test-Path "$folderBin.sha256") -and (Test-Path "$folderBin.sig")) {
+if ((Test-Path $folderBin) -and (Test-Path "$folderBin.sha3-512") -and (Test-Path "$folderBin.sig")) {
     Write-Host "$($args[0]) is up to date with version: $version" -ForegroundColor Green;
 }
 else {
     try {
         Write-Host "Downloading $fileName" -ForegroundColor Green;
         
-        # TODO(now.youtrack.cloud/issue/TQ-1)
-        #Invoke-WebRequest -Uri "https://prysmaticlabs.com/releases/$fileName" -OutFile "$folderBin";
-        #Invoke-WebRequest -Uri "https://prysmaticlabs.com/releases/$fileName.sha256" -OutFile "$folderBin.sha256";
-        #Invoke-WebRequest -Uri "https://prysmaticlabs.com/releases/$fileName.sig" -OutFile "$folderBin.sig";
-        Invoke-WebRequest -Uri "https://github.com/theQRL/qrysm/releases/download/$version/$fileName" -OutFile "$folderBin";
-        Invoke-WebRequest -Uri "https://github.com/theQRL/qrysm/releases/download/$version/$fileName.sha256" -OutFile "$folderBin.sha256";
-        Invoke-WebRequest -Uri "https://github.com/theQRL/qrysm/releases/download/$version/$fileName.sig" -OutFile "$folderBin.sig";
+        $url = "https://github.com/theQRL/qrysm/releases/download/$version/$fileName"
+        foreach ($suffix in ".sha3-512", ".sig", "") {
+            Invoke-WebRequest -Uri "$url$suffix" -OutFile "$folderBin$suffix" -ErrorAction Stop
+        }
 
         Write-Host "Downloading complete!" -ForegroundColor Green;
     }
     catch {
         Write-Host "ERROR: Failed to get download $fileName`:" -ForegroundColor Red;
         Write-Host "  $($_.Exception.Message)" -ForegroundColor Red;
-        exit;
+        exit 1;
     }
 }
 
-# GPG not natively available on Windows, external module required.
-Write-Host "WARN GPG verification is not natively available on Windows" -ForegroundColor Yellow;
-Write-Host "WARN Skipping integrity verification of downloaded binary" -ForegroundColor Yellow;
-
-# Check SHA256 File Hash before running
-Write-Host "Verifying binary authenticity with SHA256 Hash";
-$hashExpected = (Get-Content -Path "$folderBin.sha256" -Delimiter " ")[0].Trim().ToUpperInvariant();
-$hashActual = (Get-FileHash -Path $folderBin -Algorithm SHA256).Hash.ToUpperInvariant();
-if ($hashExpected -eq $hashActual) {
-    Write-Host "SHA256 Hash Match!" -ForegroundColor Green;
+Write-Host "Checking SHA3-512 integrity. This Windows launcher skips GPG signature verification." -ForegroundColor Yellow
+try {
+    $checksum = Get-Item -LiteralPath "$folderBin.sha3-512" -ErrorAction Stop
+    $hashExpected = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($checksum.FullName))
+    $digest = & openssl.exe dgst -sha3-512 -r $folderBin
+    if ($LASTEXITCODE -ne 0) { throw "OpenSSL failed to compute SHA3-512" }
+    $hashActual = ($digest -split ' ', 2)[0]
+}
+catch {
+    Write-Error $_
+    exit 1
+}
+if ($hashActual -cmatch '^[0-9a-f]{128}$' -and ($hashActual + [char]10).Equals($hashExpected)) {
+    Write-Host "SHA3-512 checksum matches." -ForegroundColor Green
 }
 elseif ((Test-Path env:QRYSM_ALLOW_UNVERIFIED_BINARIES) -and $env:QRYSM_ALLOW_UNVERIFIED_BINARIES -eq $TRUE) {
     Write-Host "WARN Failed to verify qrysm binary" -ForegroundColor Yellow;
@@ -114,7 +111,7 @@ If you must wish to continue running an unverified binary, use:
 `$env:QRYSM_ALLOW_UNVERIFIED_BINARIES=`$TRUE
 "@;
 
-    exit;
+    exit 1;
 }
 
 # Finally, start the process.
