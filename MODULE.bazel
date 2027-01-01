@@ -631,8 +631,8 @@ go_deps.config(check_direct_dependencies = "off")
 go_deps.from_file(go_mod = "//:go.mod")
 
 # Keep generated SSZ decoding reusable and enforce bitfield and offset bounds.
-# The second patch makes sszgen write hash tree root code for qrysm's SHA3-512
-# tree hasher (//crypto/hash/htr, 64-byte chunks and roots).
+# The second patch makes sszgen use SHA3-512 for source checksums and emit
+# tree root code for //crypto/hash/htr (64-byte chunks and roots).
 go_deps.module_override(
     patch_strip = 1,
     patches = [

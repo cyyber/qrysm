@@ -1,7 +1,32 @@
 diff --git a/sszgen/main.go b/sszgen/main.go
 --- a/sszgen/main.go
 +++ b/sszgen/main.go
-@@ -410,7 +410,8 @@
+@@ -5 +5 @@
+-	"crypto/sha256"
++	"crypto/sha3"
+@@ -389,4 +389,10 @@
+-	content := ""
+-	for _, f := range e.files {
+-		var buf bytes.Buffer
+-		if err := format.Node(&buf, token.NewFileSet(), f); err != nil {
++	// Hash the formatted sources in filename order for reproducible headers.
++	names := make([]string, 0, len(e.files))
++	for name := range e.files {
++		names = append(names, name)
++	}
++	sort.Strings(names)
++
++	h := sha3.New512()
++	for _, name := range names {
++		if err := format.Node(h, token.NewFileSet(), e.files[name]); err != nil {
+@@ -395 +400,0 @@
+-		content += buf.String()
+@@ -397,3 +402 @@
+-
+-	hash := sha256.Sum256([]byte(content))
+-	return hex.EncodeToString(hash[:]), nil
++	return hex.EncodeToString(h.Sum(nil)), nil
+@@ -410,7 +413,8 @@
  	package {{.package}}
  
  	import (
@@ -11,7 +36,7 @@ diff --git a/sszgen/main.go b/sszgen/main.go
  			{{ $value }} {{ end }}
  		{{ end }}
  	)
-@@ -683,7 +684,7 @@
+@@ -683,7 +687,7 @@
  		return isSpecificFunc(funcDecl, []string{"[]byte"}, []string{"error"})
  	}
  	if name == "HashTreeRootWith" {
@@ -124,7 +149,32 @@ diff --git a/sszgen/hash.go b/sszgen/hash.go
 diff --git a/sszgen/generator/generator.go b/sszgen/generator/generator.go
 --- a/sszgen/generator/generator.go
 +++ b/sszgen/generator/generator.go
-@@ -340,7 +340,8 @@
+@@ -5 +5 @@
+-	"crypto/sha256"
++	"crypto/sha3"
+@@ -319,4 +319,10 @@
+-	content := ""
+-	for _, f := range e.files {
+-		var buf bytes.Buffer
+-		if err := format.Node(&buf, token.NewFileSet(), f); err != nil {
++	// Hash the formatted sources in filename order for reproducible headers.
++	names := make([]string, 0, len(e.files))
++	for name := range e.files {
++		names = append(names, name)
++	}
++	sort.Strings(names)
++
++	h := sha3.New512()
++	for _, name := range names {
++		if err := format.Node(h, token.NewFileSet(), e.files[name]); err != nil {
+@@ -325 +330,0 @@
+-		content += buf.String()
+@@ -327,3 +332 @@
+-
+-	hash := sha256.Sum256([]byte(content))
+-	return hex.EncodeToString(hash[:]), nil
++	return hex.EncodeToString(h.Sum(nil)), nil
+@@ -340,7 +343,8 @@
  	package {{.package}}
  
  	import (
