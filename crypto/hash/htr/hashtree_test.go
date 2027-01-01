@@ -22,17 +22,17 @@ func chunk(offset int) (c [ChunkSize]byte) {
 	return c
 }
 
-func Test_VectorizedSha512(t *testing.T) {
+func Test_VectorizedSHA3_512(t *testing.T) {
 	largeSlice := make([][ChunkSize]byte, 32*minSliceSizeToParallelize)
 	secondLargeSlice := make([][ChunkSize]byte, 32*minSliceSizeToParallelize)
 	hash1 := make([][ChunkSize]byte, 16*minSliceSizeToParallelize)
 	wg := sync.WaitGroup{}
 	wg.Go(func() {
-		tempHash := VectorizedSha512(largeSlice)
+		tempHash := VectorizedSHA3_512(largeSlice)
 		copy(hash1, tempHash)
 	})
 	wg.Wait()
-	hash2 := VectorizedSha512(secondLargeSlice)
+	hash2 := VectorizedSHA3_512(secondLargeSlice)
 	require.Equal(t, len(hash1), len(hash2))
 	for i, r := range hash1 {
 		require.Equal(t, r, hash2[i])
@@ -43,30 +43,30 @@ func Test_VectorizedSha512(t *testing.T) {
 }
 
 // The expected values of the tests in this package come from an independent
-// implementation of the SSZ specification with SHA-512 and 64-byte chunks.
-func Test_VectorizedSha512_KnownAnswer(t *testing.T) {
-	got := VectorizedSha512([][ChunkSize]byte{chunk(0), chunk(1), chunk(2), chunk(3)})
+// implementation of the SSZ specification with SHA3-512 and 64-byte chunks.
+func Test_VectorizedSHA3_512_KnownAnswer(t *testing.T) {
+	got := VectorizedSHA3_512([][ChunkSize]byte{chunk(0), chunk(1), chunk(2), chunk(3)})
 	require.Equal(t, 2, len(got))
-	require.Equal(t, "a2e32a1c5e2ab8dbf580d65a78deba5aabf39c3ae5bcc561c744efd0152245d563d2b2d0e99bb98f040ec34aab33577c916862b7a824c22eee3f27ad80f76445", hex.EncodeToString(got[0][:]))
-	require.Equal(t, "b7ae3ff49fb3e48204b11c51da0e20e9b5fad4730a5a4be0fecc597ac392833377bc16a9c521d48cabf549bd7dfcecf8713311fff362e8f5dd85bb477857377f", hex.EncodeToString(got[1][:]))
+	require.Equal(t, "3db50334ed63a68d8d14cfc5295a79bd0dab00fae6c7751c04976984e42df0ef7146f3111c39ceabd0d9c04efa7d7150a89c6c40c407b91fb663a3d96b9817c4", hex.EncodeToString(got[0][:]))
+	require.Equal(t, "bb92d3b0c443fd006727140856f9da693b1b30bc4e0609a8a0e0539d687933cb87b3d34b452b534a067ffb7e73b24c6eab3d073aae29152930df1ffad1cbd9df", hex.EncodeToString(got[1][:]))
 }
 
 // A long list is split between goroutines. The result must not depend on it.
-func Test_VectorizedSha512_ParallelMatchesSerial(t *testing.T) {
+func Test_VectorizedSHA3_512_ParallelMatchesSerial(t *testing.T) {
 	input := make([][ChunkSize]byte, 2*minSliceSizeToParallelize+2)
 	for i := range input {
 		input[i] = chunk(i)
 	}
 	want := make([][ChunkSize]byte, len(input)/2)
 	hashPairs(want, input)
-	require.DeepEqual(t, want, VectorizedSha512(input))
+	require.DeepEqual(t, want, VectorizedSHA3_512(input))
 }
 
 func Test_ZeroHashes(t *testing.T) {
 	require.Equal(t, [ChunkSize]byte{}, ZeroHashes[0])
-	require.Equal(t, "ab942f526272e456ed68a979f50202905ca903a141ed98443567b11ef0bf25a552d639051a01be58558122c58e3de07d749ee59ded36acf0c55cd91924d6ba11", hex.EncodeToString(ZeroHashes[1][:]))
-	require.Equal(t, "5724757a06d7ef024e370519eb7b465214e6babbc9fd302401c1c52dbd6b2b0fef9a7e770551dc8496026668464fa2c71f17cc68451aef470d61638f2b7c7b15", hex.EncodeToString(ZeroHashes[2][:]))
-	require.Equal(t, "187ca8786f36a156de02184837df46e09760d0a054630bbc5a47455f9f75580a3b076df46d3add044e397ebeafb66d94b06e130ca5a92046c5dbedbdb4ec58b4", hex.EncodeToString(ZeroHashes[40][:]))
+	require.Equal(t, "a16d68fbcbc9478268e6212438c63232c7f97bfa58e11e8427542b2b1e059bede9ad3a1fbcf91e20ae8d4b91c4e051a2eaba17622df73e4fa58489e432204363", hex.EncodeToString(ZeroHashes[1][:]))
+	require.Equal(t, "dd07e84001f547f001e4e024b0b7e177a6d36055fe05ec430e212754aa318c82fb1c49b616ad120139f9efbaacb20cef7c43919535b4cf32a59e9b1cb1ccd3fd", hex.EncodeToString(ZeroHashes[2][:]))
+	require.Equal(t, "1f58d9d4a2e760b4bfd61fb047bc8e9f80864618d6a1027ed2a5b25a80566681e10239b7f4b2566163f8d3f588183d5393a6f3646f0d275a4b7bcb181278b254", hex.EncodeToString(ZeroHashes[40][:]))
 }
 
 func Test_Depth(t *testing.T) {

@@ -3,7 +3,7 @@ package ssz
 
 import (
 	"bytes"
-	"crypto/sha512"
+	"crypto/sha3"
 	"encoding/binary"
 	"reflect"
 
@@ -146,7 +146,7 @@ func PackByChunk(serializedItems [][]byte) ([][bytesPerChunk]byte, error) {
 // MixInLength appends hash length to root
 func MixInLength(root [64]byte, length []byte) [64]byte {
 	var hash [64]byte
-	h := sha512.New()
+	h := sha3.New512()
 	h.Write(root[:])
 	h.Write(length)
 	// The hash interface never returns an error, for that reason

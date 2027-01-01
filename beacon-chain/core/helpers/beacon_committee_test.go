@@ -226,11 +226,12 @@ func TestCommitteeAssignments_CanRetrieve(t *testing.T) {
 		committeeIndex primitives.CommitteeIndex
 		proposerSlots  []primitives.Slot
 	}{
-		// Independent SHA-512 assignments for a zero RANDAO mix.
-		{index: 0, slot: 365, committee: []primitives.ValidatorIndex{0, 73}, proposerSlots: []primitives.Slot{304, 351}},
-		{index: 1, slot: 274, committee: []primitives.ValidatorIndex{232, 1}, proposerSlots: []primitives.Slot{375}},
-		{index: 11, slot: 326, committee: []primitives.ValidatorIndex{201, 11}},
-		{index: 2, slot: 491, committee: []primitives.ValidatorIndex{27, 309, 308, 2}, proposerSlots: []primitives.Slot{493}},
+		// Independent SHA3-512 assignments for a zero RANDAO mix.
+		{index: 0, slot: 324, committee: []primitives.ValidatorIndex{0, 246}, proposerSlots: []primitives.Slot{351, 372}},
+		{index: 1, slot: 317, committee: []primitives.ValidatorIndex{132, 1}, proposerSlots: []primitives.Slot{361}},
+		{index: 11, slot: 335, committee: []primitives.ValidatorIndex{11, 123}},
+		{index: 2, slot: 439, committee: []primitives.ValidatorIndex{343, 2, 68, 344}},
+		{index: 261, slot: 388, committee: []primitives.ValidatorIndex{335, 261, 103, 300}, proposerSlots: []primitives.Slot{412}},
 	}
 
 	defer ClearCache()

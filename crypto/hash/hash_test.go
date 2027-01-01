@@ -1,6 +1,7 @@
 package hash_test
 
 import (
+	"encoding/hex"
 	"testing"
 
 	fuzz "github.com/google/gofuzz"
@@ -22,6 +23,11 @@ func TestHash(t *testing.T) {
 	assert.Equal(t, false, hashOf0 == hashOf1)
 }
 
+func TestHash512_SHA3_512(t *testing.T) {
+	got := hash.Hash512([]byte("abc"))
+	require.Equal(t, "b751850b1a57168a5693cd924b6b096e08f621827444f70d884f5d0240d2712e10e116e9192af3c91a7ec57647e3934057340b4cf408d5a56592f8274eec53f0", hex.EncodeToString(got[:]))
+}
+
 func BenchmarkHash(b *testing.B) {
 	for b.Loop() {
 		hash.Hash([]byte("abc"))
@@ -40,6 +46,8 @@ func TestHashProto(t *testing.T) {
 	h2, err := hash.Proto(msg2)
 	require.NoError(t, err)
 	assert.Equal(t, h1, h2)
+	// Puzzle.challenge is a length-delimited field with field number 1.
+	assert.Equal(t, hash.Hash512([]byte("\x0a\x05hello")), h1)
 }
 
 func TestHashProtoFuzz(t *testing.T) {

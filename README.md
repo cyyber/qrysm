@@ -10,8 +10,16 @@ A set of installation and usage instructions are available in the [documentation
 
 ### Validator duty and interop compatibility
 
-This revision uses SHA-512 for duty selection from genesis. Upgrade the beacon
-node and validator together. Both the REST and gRPC duty responses carry a
+This revision uses SHA3-512 from genesis for the SSZ and deposit trees,
+RANDAO commitments, validator duties, peer IDs and gossip message IDs.
+Use a matching go-qrl with the SHA3-512 deposit root precompile at `0x01`.
+Upgrade beacon nodes and bootnodes together to QRL discovery packet version 2.
+Regenerate deposits and both genesis files together. Validator signing
+keys can stay the same. Recreate RANDAO commitments and update all static
+peer addresses, bootnodes and peer allowlists. The transport now uses
+`/qrl/pqsec/2` and HKDF-SHA3-512. Engine API JWTs still use HS512.
+
+Upgrade the beacon node and validator together. Both the REST and gRPC duty responses carry a
 64-byte aggregator selection seed. Shuffling consumes 512 positions per digest,
 and proposer and sync committee sampling consume 64 draws per digest.
 
@@ -25,7 +33,7 @@ Regenerate interop keys and genesis together. Normal wallet seed recovery
 is unchanged.
 
 Ordered graffiti restarts at the first entry once, when the validator
-replaces its stored file checksum with SHA-512.
+replaces its stored file checksum with SHA3-512.
 
 ### Connecting the beacon node to gqrl
 

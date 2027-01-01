@@ -109,7 +109,7 @@ func (m *SparseMerkleTrie) Items() [][]byte {
 // HashTreeRoot of the Merkle trie as defined in the deposit contract.
 //
 //	Spec Definition:
-//	 sha512(concat(node, self.to_little_endian_64(self.deposit_count), slice(zero_bytes64, start=0, len=56)))
+//	 sha3_512(concat(node, self.to_little_endian_64(self.deposit_count), slice(zero_bytes64, start=0, len=56)))
 func (m *SparseMerkleTrie) HashTreeRoot() ([64]byte, error) {
 	var enc [64]byte
 	depositCount := uint64(len(m.originalItems))

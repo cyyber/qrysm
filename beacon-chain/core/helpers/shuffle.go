@@ -12,7 +12,7 @@ import (
 )
 
 const seedSize = 64
-const shuffleWindow = 8 * seedSize // positions per SHA-512 digest
+const shuffleWindow = 8 * seedSize // positions per SHA3-512 digest
 const roundSize = 1
 const positionWindowSize = 4
 const pivotViewSize = seedSize + roundSize
@@ -91,7 +91,7 @@ func ComputeShuffledIndex(index primitives.ValidatorIndex, indexCount uint64, se
 		round = rounds - 1
 	}
 	buf := make([]byte, totalSize)
-	hashfunc := hash.CustomSHA512Hasher()
+	hashfunc := hash.CustomSHA3_512Hasher()
 
 	// Seed is always the first 64 bytes of the hash input, we never have to change this part of the buffer.
 	copy(buf[:seedSize], seed[:])
@@ -104,7 +104,7 @@ func ComputeShuffledIndex(index primitives.ValidatorIndex, indexCount uint64, se
 		flip := (pivot + indexCount - uint64(index)) % indexCount
 		// Consider every pair only once by picking the highest pair index to retrieve randomness.
 		position := max(flip, uint64(index))
-		// A SHA-512 digest supplies one bit for each of 512 positions.
+		// A SHA3-512 digest supplies one bit for each of 512 positions.
 		binary.LittleEndian.PutUint32(buf[pivotViewSize:], uint32(position/shuffleWindow))
 		source := hashfunc(buf)
 		byteV := source[(position%shuffleWindow)>>3]
@@ -162,7 +162,7 @@ func innerShuffleList(input []primitives.ValidatorIndex, seed [64]byte, shuffle 
 			len(input))
 	}
 	rounds := uint8(params.BeaconConfig().ShuffleRoundCount)
-	hashfunc := hash.CustomSHA512Hasher()
+	hashfunc := hash.CustomSHA3_512Hasher()
 	if rounds == 0 {
 		return input, nil
 	}

@@ -475,7 +475,7 @@ func computeCommittee(
 // This computes proposer indices of the current epoch and returns a list of proposer indices,
 // the index of the list represents the slot number.
 func precomputeProposerIndices(state state.ReadOnlyBeaconState, activeIndices []primitives.ValidatorIndex, e primitives.Epoch) ([]primitives.ValidatorIndex, error) {
-	hashFunc := hash.CustomSHA512Hasher()
+	hashFunc := hash.CustomSHA3_512Hasher()
 	proposerIndices := make([]primitives.ValidatorIndex, params.BeaconConfig().SlotsPerEpoch)
 
 	seed, err := Seed(state, e, params.BeaconConfig().DomainBeaconProposer)

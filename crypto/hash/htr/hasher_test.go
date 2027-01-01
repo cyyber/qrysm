@@ -90,7 +90,7 @@ func TestHasher_KnownAnswers(t *testing.T) {
 		{
 			name: "vector of 2592 bytes",
 			put:  func(hh *Hasher) { hh.PutBytes(seq(2592, 0)) },
-			want: "abf7d1cd068b221f74d52cf2e0aadc5fecd3c963ef2c9f3a5168381e0f51f24637cec6b137bbae029812145edbf58c415bf533950d3f4703b526cbffcb99d295",
+			want: "a4db38129899ed9441ecdb337fac1969a43e489c3936a88ccdc7ac448f83d456f9ae7c1eb2fb40a6b594aed4aaa382da14855401a8cf751e516e45e4c5b0d0b0",
 		},
 		{
 			name: "list of uint64",
@@ -102,7 +102,7 @@ func TestHasher_KnownAnswers(t *testing.T) {
 				hh.FillUpToChunk()
 				hh.MerkleizeWithMixin(indx, 11, CalculateLimit(1024, 11, 8))
 			},
-			want: "aeb62caceb1dacb4bb84038933a6a80d36de59e9cb5e805abd9c3231dc025bfaa3fa9a9340fd61c5a9ff434f3507f8145e38d1193db458ae75efe57d6c2c7b35",
+			want: "8e7aa01a447569199c684e03d4486a40816459ec0fab5016444869027b6407956b19edf86fedb16aaf6d9331c0570083893aee4f8ad2ad3280a543d00397cdfa",
 		},
 		{
 			name: "empty list of uint64",
@@ -111,7 +111,7 @@ func TestHasher_KnownAnswers(t *testing.T) {
 				hh.FillUpToChunk()
 				hh.MerkleizeWithMixin(indx, 0, CalculateLimit(1024, 0, 8))
 			},
-			want: "6e68b703761021b782bc4d1d4676ee16ac59c62db0bcf0aaf1c6ab4b05854db8d1de0fb0411261ba6319a91254a3494c7058c5d0c24ff88e6656475997240069",
+			want: "0866b5de19b12b71a697bfdafc50b34eeb85cf813eea5088afb9cd881c2ad0d74e501cf0112e81e3d0a9e95c04c22a0303d3f8c2eed4ab7bfcf9401e30587e58",
 		},
 		{
 			name: "list of bytes",
@@ -120,7 +120,7 @@ func TestHasher_KnownAnswers(t *testing.T) {
 				hh.AppendBytesPadded(seq(100, 0))
 				hh.MerkleizeWithMixin(indx, 100, (1000+63)/64)
 			},
-			want: "83fb05009e90ed5e6991ef7c733f750eb17898c937460e3d621238b43f7e767f7f31f69ac3eed3d956604b94a4796dca17440d0dfe3f895251e98238de7e1997",
+			want: "17291c0285b2c8e442a51d8d7323f58da0bb82735bcff188ce866641c3995e91880103d47844548a92a357fde053915116669c0658fd487421c22d9138f3cf80",
 		},
 		{
 			name: "bitlist",
@@ -129,12 +129,12 @@ func TestHasher_KnownAnswers(t *testing.T) {
 				require.NoError(t, err)
 				hh.PutBitlist(bitlist, 2048)
 			},
-			want: "cc31330705dc5bdbcd6a735667aa9d5ea45836aa704036becfe9e59e22c47e834643b3d58467f8467b97518b5936a3a83f6f30623565c1498684ec9d918d3bec",
+			want: "2c5875a7ae0407b1eaa0828140dc3ce79a22ad138fedbe09c4a05a4b54038ed7062645fb734f71cfeea1db7aca65b02e606a96975e2ab6895b8225a07db4b549",
 		},
 		{
 			name: "empty bitlist",
 			put:  func(hh *Hasher) { hh.PutBitlist([]byte{1}, 2048) },
-			want: "ec83623bf7d66c0e9a9a1b2267254501db524fb46f4052d020767f206ccbc59c48f391fa0d5012540f7816cbae38bb87735ad6a821daf92f10486826f68b872f",
+			want: "c9714f6a59ece7aafb5eb21ed784ba1295f717898bf43a344e7c3d5c11783ce1e428b6d26e796a2692eb3655fdaf30d8b71b569fa65bc960eff689cee7a22e37",
 		},
 		{
 			name: "list of vectors of 64 bytes",
@@ -145,7 +145,7 @@ func TestHasher_KnownAnswers(t *testing.T) {
 				}
 				hh.MerkleizeWithMixin(indx, 3, 16)
 			},
-			want: "b54403177b0b799c4240e4cb793532c20b6d22e9a5bdc5c2bf7e490abbf52abb759f82a3d114d3a80bf7b4e969ea8c8125f884ed2b813c7f09e85d56eff23598",
+			want: "082c44251d079af52e6263d84ec5184928d80a46d80835982898984554719dad6b5c92c7de914aaf57f9db4ab301b52e3aef486e0ccee35f7d60f7e56e636329",
 		},
 	}
 	for _, tt := range tests {
@@ -160,7 +160,7 @@ func TestHasher_KnownAnswers(t *testing.T) {
 func TestHasher_Container(t *testing.T) {
 	root, err := (&container{}).HashTreeRoot()
 	require.NoError(t, err)
-	require.Equal(t, "1fb44528c86045bac8faa3333b185fdfce61c2afcf5045eca69578e8f93da6503118b10708001baa9419a9f0ec467f53e375a26f43c194512610b11538fb1be0", hex.EncodeToString(root[:]))
+	require.Equal(t, "b480de916e1be9010981192d8f5a5b8a72393343442105e74c13a55aab29c2696b9d49126f37365b2df4cdd413df73dcc9cfc1ab1caa4bfc93d28a084ab05c3f", hex.EncodeToString(root[:]))
 
 	// The pool hands out a hasher that was used before. The root is the same.
 	again, err := (&container{}).HashTreeRoot()

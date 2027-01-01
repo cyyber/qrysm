@@ -9,7 +9,7 @@
 //
 // # Peer IDs
 //
-// The peer ID of a node is the SHA-512 hash of its public key. libp2p as it is published
+// The peer ID of a node is the SHA3-512 hash of its public key. libp2p as it is published
 // derives a peer ID with SHA-256, and go-multiaddr accepts no other hash in an address.
 // Qrysm changes both with patches, which are in third_party/: Bazel applies them through
 // MODULE.bazel, and for the go command hack/go-patched.sh does. A program that was built
@@ -38,16 +38,16 @@ const KeyType pb.KeyType = 1024
 // record, from every other signature of a node key.
 const sigDomain = "qrysm libp2p key v1"
 
-// The multihash code and the digest size of SHA-512, with which a peer ID starts.
+// The multihash code and the digest size of SHA3-512, with which a peer ID starts.
 const (
-	sha512Code = 0x13
-	sha512Size = 64
+	sha3Code       = 0x14
+	peerDigestSize = 64
 )
 
 // How a program gets the patches, for the errors of CheckPeerIDs.
 const (
-	libp2pPatch    = "third_party/com_github_libp2p_go_libp2p-peer-id-sha512.patch"
-	multiaddrPatch = "third_party/com_github_multiformats_go_multiaddr-peer-id-sha512.patch"
+	libp2pPatch    = "third_party/com_github_libp2p_go_libp2p-peer-id-sha3-512.patch"
+	multiaddrPatch = "third_party/com_github_multiformats_go_multiaddr-peer-id-sha3-512.patch"
 	howToPatch     = "build with Bazel, or run the go command through hack/go-patched.sh"
 )
 
@@ -62,7 +62,7 @@ var (
 )
 
 // CheckPeerIDs reports whether the libp2p and multiaddr packages of this program work
-// with 512-bit peer IDs, which they do if they were built with the patches of Qrysm.
+// with SHA3-512 peer IDs, which they do if they were built with the patches of Qrysm.
 // The error says which patch is missing. A node must not start if there is one.
 func CheckPeerIDs() error {
 	checkOnce.Do(func() {
@@ -82,18 +82,18 @@ func checkPeerIDs() error {
 	}
 	// The text form of the ID is read back, as an ID and as part of an address.
 	if decoded, err := peer.Decode(id.String()); err != nil || decoded != id {
-		return errors.Errorf("libp2p does not read a 512-bit peer ID: the patch %s was not applied, %s", libp2pPatch, howToPatch)
+		return errors.Errorf("libp2p does not read a SHA3-512 peer ID: the patch %s was not applied, %s", libp2pPatch, howToPatch)
 	}
 	if _, err := ma.NewMultiaddr("/ip4/127.0.0.1/tcp/13000/p2p/" + id.String()); err != nil {
-		return errors.Errorf("go-multiaddr does not accept a 512-bit peer ID: the patch %s was not applied, %s", multiaddrPatch, howToPatch)
+		return errors.Errorf("go-multiaddr does not accept a SHA3-512 peer ID: the patch %s was not applied, %s", multiaddrPatch, howToPatch)
 	}
 	return nil
 }
 
-// checkPeerIDHash reports whether id is a SHA-512 hash.
+// checkPeerIDHash reports whether id is a SHA3-512 hash.
 func checkPeerIDHash(id peer.ID) error {
-	if len(id) != 2+sha512Size || id[0] != sha512Code || id[1] != sha512Size {
-		return errors.Errorf("libp2p does not derive 512-bit peer IDs: the patch %s was not applied, %s", libp2pPatch, howToPatch)
+	if len(id) != 2+peerDigestSize || id[0] != sha3Code || id[1] != peerDigestSize {
+		return errors.Errorf("libp2p does not derive SHA3-512 peer IDs: the patch %s was not applied, %s", libp2pPatch, howToPatch)
 	}
 	return nil
 }
@@ -102,7 +102,7 @@ func checkPeerIDHash(id peer.ID) error {
 type probeKey struct{}
 
 func (probeKey) Type() pb.KeyType                    { return KeyType }
-func (probeKey) Raw() ([]byte, error)                { return make([]byte, sha512Size), nil }
+func (probeKey) Raw() ([]byte, error)                { return make([]byte, peerDigestSize), nil }
 func (probeKey) Equals(crypto.Key) bool              { return false }
 func (probeKey) Verify([]byte, []byte) (bool, error) { return false, nil }
 

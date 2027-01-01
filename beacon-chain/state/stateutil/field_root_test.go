@@ -1,7 +1,7 @@
 package stateutil
 
 import (
-	"crypto/sha512"
+	"crypto/sha3"
 	"encoding/binary"
 	"testing"
 
@@ -50,7 +50,7 @@ func referenceRandaoMixesRoot(mixes [][fieldparams.RandaoMixLength]byte, length 
 	for len(layer) > 1 {
 		next := make([][64]byte, len(layer)/2)
 		for i := range next {
-			next[i] = sha512.Sum512(append(layer[2*i][:], layer[2*i+1][:]...))
+			next[i] = sha3.Sum512(append(layer[2*i][:], layer[2*i+1][:]...))
 		}
 		layer = next
 	}

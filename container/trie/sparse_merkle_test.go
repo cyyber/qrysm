@@ -17,7 +17,7 @@ import (
 )
 
 func TestCreateTrieFromProto_Validation(t *testing.T) {
-	h := hash.Hash([]byte("hi"))
+	h := hash.Hash512([]byte("hi"))
 	genValidLayers := func(num int) []*qrysmpb.TrieLayer {
 		l := make([]*qrysmpb.TrieLayer, num)
 		for i := range num {
@@ -116,7 +116,7 @@ func TestMarshalDepositWithProof(t *testing.T) {
 }
 
 func TestMerkleTrie_MerkleProofOutOfRange(t *testing.T) {
-	h := hash.Hash([]byte("hi"))
+	h := hash.Hash512([]byte("hi"))
 	m, err := trie.CreateTrieFromProto(&qrysmpb.SparseMerkleTrie{
 		Layers: []*qrysmpb.TrieLayer{
 			{

@@ -141,7 +141,7 @@ func (vs *Server) mockExecutionDataVote(ctx context.Context, slot primitives.Slo
 	//   BlockHash = hash(hash(current_epoch + slot_in_voting_period)),
 	// )
 	//
-	// where hash is SHA-512, so both values have the length of their fields.
+	// where hash is SHA3-512, so both values have the length of their fields.
 	slotInVotingPeriod := slot.ModSlot(params.BeaconConfig().SlotsPerEpoch.Mul(uint64(params.BeaconConfig().EpochsPerExecutionVotingPeriod)))
 	headState, err := vs.HeadFetcher.HeadStateReadOnly(ctx)
 	if err != nil {

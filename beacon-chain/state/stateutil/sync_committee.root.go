@@ -52,7 +52,7 @@ func merkleizePubkey(pubkey []byte) ([64]byte, error) {
 		if oddChunksLen {
 			chunks = append(chunks, trie.ZeroHashes[i])
 		}
-		outputChunk := htr.VectorizedSha512(chunks)
+		outputChunk := htr.VectorizedSHA3_512(chunks)
 		chunks = outputChunk
 	}
 

@@ -1,8 +1,8 @@
-// Package htr implements the hash tree of SSZ: SHA-512 over chunks of 64 bytes.
+// Package htr implements the hash tree of SSZ: SHA3-512 over chunks of 64 bytes.
 package htr
 
 import (
-	"crypto/sha512"
+	"crypto/sha3"
 	"math/bits"
 	"runtime"
 	"sync"
@@ -10,7 +10,7 @@ import (
 
 // ChunkSize is the size in bytes of a leaf, of an inner node and of the root of
 // a hash tree.
-const ChunkSize = sha512.Size
+const ChunkSize = 64
 
 const minSliceSizeToParallelize = 5000
 
@@ -23,7 +23,7 @@ func zeroHashes() (hashes [100][ChunkSize]byte) {
 	for i := 1; i < len(hashes); i++ {
 		copy(pair[:ChunkSize], hashes[i-1][:])
 		copy(pair[ChunkSize:], hashes[i-1][:])
-		hashes[i] = sha512.Sum512(pair[:])
+		hashes[i] = sha3.Sum512(pair[:])
 	}
 	return hashes
 }
@@ -47,7 +47,7 @@ func hashPairs(outputList [][ChunkSize]byte, inputList [][ChunkSize]byte) {
 	for i := range len(inputList) / 2 {
 		copy(pair[:ChunkSize], inputList[2*i][:])
 		copy(pair[ChunkSize:], inputList[2*i+1][:])
-		outputList[i] = sha512.Sum512(pair[:])
+		outputList[i] = sha3.Sum512(pair[:])
 	}
 }
 
@@ -56,10 +56,10 @@ func hashParallel(inputList [][ChunkSize]byte, outputList [][ChunkSize]byte, wg 
 	hashPairs(outputList, inputList)
 }
 
-// VectorizedSha512 takes a list of chunks and hashes every two neighbouring
+// VectorizedSHA3_512 takes a list of chunks and hashes every two neighbouring
 // chunks into one. It returns the list of the results, which is half as long.
 // Long lists are hashed on several CPUs.
-func VectorizedSha512(inputList [][ChunkSize]byte) [][ChunkSize]byte {
+func VectorizedSHA3_512(inputList [][ChunkSize]byte) [][ChunkSize]byte {
 	outputList := make([][ChunkSize]byte, len(inputList)/2)
 	if len(inputList) < minSliceSizeToParallelize {
 		hashPairs(outputList, inputList)

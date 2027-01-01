@@ -199,31 +199,31 @@ func TestBeaconProposerIndex_OK(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	// With zero balances the first accepted draw is zero. Independent SHA-512
-	// vectors hit draws 97, 451, 456, 36 and 108, spanning multiple digests.
+	// With zero balances the first accepted draw is zero. Independent SHA3-512
+	// vectors hit draws 19, 106, 376, 1262 and 153, spanning multiple digests.
 	tests := []struct {
 		slot  primitives.Slot
 		index primitives.ValidatorIndex
 	}{
 		{
 			slot:  1,
-			index: 1017,
+			index: 832,
 		},
 		{
 			slot:  5,
-			index: 2020,
+			index: 1778,
 		},
 		{
 			slot:  19,
-			index: 852,
+			index: 268,
 		},
 		{
 			slot:  30,
-			index: 1935,
+			index: 847,
 		},
 		{
 			slot:  43,
-			index: 208,
+			index: 1378,
 		},
 	}
 
@@ -638,7 +638,7 @@ func TestComputeProposerIndex(t *testing.T) {
 				indices: []primitives.ValidatorIndex{0, 1, 2, 3, 4},
 				seed:    seed,
 			},
-			want: 2,
+			want: 4,
 		},
 		{ // Regression test for https://github.com/prysmaticlabs/prysm/issues/4259.
 			name: "1_active_index",
@@ -703,7 +703,7 @@ func TestComputeProposerIndex(t *testing.T) {
 				indices: []primitives.ValidatorIndex{5, 6, 7, 8, 9},
 				seed:    seed,
 			},
-			want: 7,
+			want: 9,
 		},
 	}
 	for _, tt := range tests {
@@ -780,7 +780,7 @@ func computeProposerIndexWithValidators(validators []*qrysmpb.Validator, activeI
 		return 0, errors.New("empty active indices list")
 	}
 	maxRandomByte := uint64(1<<8 - 1)
-	hashFunc := hash.CustomSHA512Hasher()
+	hashFunc := hash.CustomSHA3_512Hasher()
 
 	for i := uint64(0); ; i++ {
 		candidateIndex, err := ComputeShuffledIndex(primitives.ValidatorIndex(i%length), length, seed, true /* shuffle */)

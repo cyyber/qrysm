@@ -12,11 +12,11 @@ the QRVM `depositroot` precompile (go-qrl `core/vm`, address `0x01`), called
 directly via `staticcall` with the five fields concatenated; go-qrl's
 precompile must hash the same five-field container.
 
-Roots are 64 bytes. The beacon chain's SSZ tree hash is SHA-512 with 64-byte
+Roots are 64 bytes. The beacon chain's SSZ tree hash is SHA3-512 with 64-byte
 chunks, so the `DepositData` root that `depositroot` returns, the nodes of the
 deposit tree and the deposit root are `bytes64` values. The contract hashes the
-tree with the QRVM `sha512` precompile (go-qrl `core/vm`, address `0x08`),
-called via `staticcall` like `depositroot`.
+tree with Hyperion’s `sha3_512` builtin (QRVM opcode `0x22`). The `depositroot`
+precompile must also use SHA3-512 to compute the leaf.
 
 The contract enforces `MIN_DEPOSIT_AMOUNT` (`msg.value >= 2000 quanta`); keep it
 in sync with `MinDepositAmount` in `config/params/mainnet_config.go`. Consensus

@@ -299,15 +299,15 @@ func TestReceiveBlock_Simulation_MissedDuties(t *testing.T) {
 	otherBalance := headState.Balances()[1]
 
 	// Validator 16 misses nine settled attestations at an uncapped base
-	// of 14,310. Its five skipped proposals leave 1,275 sync penalties.
+	// of 14,310. Its one skipped proposal leaves 1,279 sync penalties.
 	const (
 		missedSourceAndTarget = 1_126_856_151 + 2_092_732_855
-		missedSync            = 1_019*558_984 + 256*558_983
+		missedSync            = 1_279 * 558_984
 	)
 	require.Equal(t, uint64(40_000*1e9-missedSourceAndTarget-missedSync), targetBalance, "Target validator balance mismatch")
-	// After the withdrawal at slot 1,275, validator 1 earns the three
-	// attestation components and six sync votes at a capped base of 315.
-	const earned = 2_750_867 + 5_108_753 + 2_750_867 + 6*12_304
+	// After the withdrawal at slot 1,277, validator 1 earns the three
+	// attestation components and four sync votes at a capped base of 315.
+	const earned = 2_750_867 + 5_108_753 + 2_750_867 + 4*12_304
 	require.Equal(t, uint64(40_000*1e9+earned), otherBalance, "Other validator balance mismatch")
 }
 
@@ -487,16 +487,17 @@ func TestReceiveBlock_Simulation_MissedDuties_WithLeak(t *testing.T) {
 	const (
 		missedSourceAndTarget = 563_421_811 + 1_046_354_798
 		inactivity            = 6_102_737_424 // Scores 4, 8, 12, 16.
-		missedSync            = 1_430_971_940
+		missedSync            = 1_429_854_228
 	)
 	require.Equal(t, uint64(40_000*1e9-missedSourceAndTarget-inactivity-missedSync), targetBalance, "Target validator balance mismatch")
 
-	// Validator 1 last withdraws at slot 895. It misses three attestations
-	// with inactivity scores 4, 8 and 12, then participates during the leak.
-	// Its sync votes earn rewards at a capped base of 79 shor.
-	const otherPenalties = 187_812_488 + 348_794_622 + 3_661_941_527
-	const otherSync = 257*12_343 + 129*12_342
-	require.Equal(t, uint64(40_000*1e9-otherPenalties+otherSync), otherBalance, "Other validator balance mismatch")
+	// Validator 1 last withdraws at slot 255. It misses the first two
+	// settled attestations, earns three, then misses two during the leak
+	// with inactivity scores 4 and 8. The capped base rises from 78 to 79.
+	const otherPenalties = 250_421_868 + 465_069_186 + 1_831_008_910
+	const otherAttestations = 1_303_360 + 1_313_644 + 1_313_646
+	const otherSync = 512*12_187 + 512*12_343 + 12_342
+	require.Equal(t, uint64(40_000*1e9-otherPenalties+otherAttestations+otherSync), otherBalance, "Other validator balance mismatch")
 }
 
 func TestReceiveBlock_Simulation_ProposerSlashing(t *testing.T) {
@@ -622,13 +623,13 @@ func TestReceiveBlock_Simulation_ProposerSlashing(t *testing.T) {
 
 	require.Equal(t, true, targetVal.Slashed, "Target validator should be slashed")
 	require.Equal(t, uint64(38749000000000), targetVal.EffectiveBalance, "Target effective balance mismatch")
-	// The withdrawal at slot 129 precedes the slash. The slash and missed
+	// The withdrawal at slot 128 precedes the slash at 129. The slash and missed
 	// source and target penalties are uncapped. Sync votes pay 12,304 shor
-	// at slots 129–255 and 12,342 after the reset.
+	// at slots 128–255 and 12,342 after the reset.
 	const (
 		slash       = 40_000 * 1e9 / 32
 		missed      = 40_000 * 14_310 * (14 + 26) / 64
-		syncRewards = 127*12_304 + 12_342
+		syncRewards = 128*12_304 + 12_342
 	)
 	require.Equal(t, initialEffectiveBalance-slash-missed+syncRewards, headState.Balances()[targetIdx], "Target validator balance mismatch")
 }

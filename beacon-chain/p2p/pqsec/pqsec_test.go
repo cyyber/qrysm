@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"io"
 	"net"
@@ -129,6 +130,32 @@ func randomBytes(t *testing.T, n int) []byte {
 	_, err := rand.Read(b)
 	require.NoError(t, err)
 	return b
+}
+
+// Independent SHA3-512 and HKDF vectors for the version 2 transcript, key
+// schedule, and first recipient rekey. All lengths are big-endian uint32.
+func TestHandshake_SHA3KeySchedule(t *testing.T) {
+	require.Equal(t, "/qrl/pqsec/2", ID)
+	secret := bytes.Repeat([]byte{0x5a}, 32)
+	hello, ack := []byte("hello"), []byte("ack")
+	transcript := transcriptHash(labelHandshake, hello, ack)
+	require.Equal(t, "448fbacc2c910fad076a238499dfedd4420fb7cc0efedabdd16b8d52ed6324e01c4a5f8eaa67e21934b41ec8f460b4dcc2e7ac7741ff108b1516a15579ffb72f", hex.EncodeToString(transcript))
+
+	recipient, initiator, err := handshakeKeys(secret, hello, ack)
+	require.NoError(t, err)
+	require.Equal(t, "dfb86bd3b714c5a130fee6ea84d10b078656e4a5db61998d9af803ce8c4d7ccb", hex.EncodeToString(recipient))
+	require.Equal(t, "6c1574439ea5af186aef8f7c29aae227e93b865186faf3f5d01e00005e4bb543", hex.EncodeToString(initiator))
+
+	recipient, initiator, err = sessionKeys(secret, hello, ack, []byte("identity"), []byte("confirm"))
+	require.NoError(t, err)
+	require.Equal(t, "240601686030f38c65f60f1a5a82464ca6043205364f06ab10d4e71b007095e0", hex.EncodeToString(recipient))
+	require.Equal(t, "c0ff801ccae50208b7ef7163c01746ee854c438d7a8d238fe2c9c2798a411b94", hex.EncodeToString(initiator))
+
+	c, err := newFrameCipher(recipient)
+	require.NoError(t, err)
+	c.count = c.rekeyAfter - 1
+	require.NoError(t, c.advance())
+	require.Equal(t, "a0d103e14786d15c2d64002e5db9630b21b6339535ed79ea9bc65974534b8d77", hex.EncodeToString(c.key))
 }
 
 func TestHandshake(t *testing.T) {

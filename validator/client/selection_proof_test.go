@@ -24,7 +24,7 @@ func TestRolesAt_AttestationAggregatorUsesDutySeed(t *testing.T) {
 	params.SetupTestConfigCleanup(t)
 	params.OverrideBeaconConfig(params.MainnetConfig())
 	seed := make([]byte, 64)
-	seed[63] = 44 // Fixed vector: validator 7, slot 1, committee 0 is selected.
+	seed[63] = 28 // SHA3-512 vector: validator 7, slot 1, committee 0 is selected.
 	duty := &qrysmpb.DutiesResponse_Duty{
 		PublicKey:    make([]byte, field_params.MLDSA87PubkeyLength),
 		AttesterSlot: 1, ValidatorIndex: 7,
@@ -55,7 +55,7 @@ func TestRolesAt_SyncAggregatorUsesMessageEpochSeedAtBoundary(t *testing.T) {
 	defer finish()
 	pubKey := bytesutil.ToBytes2592(key.PublicKey().Marshal())
 	seed := make([]byte, 64)
-	seed[63] = 75 // Fixed vector: validator 7, slot 127, subnet 0 is selected.
+	seed[63] = 56 // SHA3-512 vector: validator 7, slot 127, subnet 0 is selected.
 	duty := &qrysmpb.DutiesResponse_Duty{
 		PublicKey: pubKey[:], ValidatorIndex: 7, AggregatorSelectionSeed: seed,
 	}

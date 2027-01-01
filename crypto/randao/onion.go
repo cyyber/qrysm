@@ -6,13 +6,13 @@
 // a value the signer cannot bias. Instead each validator commits, in its
 // deposit, to the top of a hash chain ("onion")
 //
-//	x_0 = SHA-512(domainTag || mlDSASeed)
-//	x_{j+1} = SHA-512(x_j)
+//	x_0 = SHA3-512(domainTag || mlDSASeed)
+//	x_{j+1} = SHA3-512(x_j)
 //	commitment = x_L
 //
 // and every block it proposes reveals the pre-image of the commitment currently
 // recorded in the beacon state: the block's randao_reveal r must satisfy
-// SHA-512(r) == validator.randao_commitment, after which r becomes the new
+// SHA3-512(r) == validator.randao_commitment, after which r becomes the new
 // commitment and is XOR-ed into the RANDAO mix. The proposer therefore has no
 // choice in the value it contributes, only in whether it publishes the block at
 // all, which restores exactly the bias bound of Ethereum's BLS-based RANDAO.
@@ -24,7 +24,7 @@
 package randao
 
 import (
-	"crypto/sha512"
+	"crypto/sha3"
 	"errors"
 	"sync"
 
@@ -60,12 +60,12 @@ func Origin(mlDSASeed []byte) [fieldparams.RandaoCommitmentLength]byte {
 	buf := make([]byte, 0, len(domainTag)+len(mlDSASeed))
 	buf = append(buf, domainTag...)
 	buf = append(buf, mlDSASeed...)
-	return sha512.Sum512(buf)
+	return sha3.Sum512(buf)
 }
 
-// Next returns the layer above x, i.e. SHA-512(x).
+// Next returns the layer above x, i.e. SHA3-512(x).
 func Next(x [fieldparams.RandaoCommitmentLength]byte) [fieldparams.RandaoCommitmentLength]byte {
-	return sha512.Sum512(x[:])
+	return sha3.Sum512(x[:])
 }
 
 // Verify reports whether reveal is the pre-image of commitment.
@@ -96,7 +96,7 @@ type Onion struct {
 }
 
 // NewOnion builds the onion of the given length from an ML-DSA-87 seed.
-// Cost: layers hashes (about a quarter of a second for DefaultLayers).
+// Cost: layers hashes.
 func NewOnion(mlDSASeed []byte, layers uint64) (*Onion, error) {
 	if layers == 0 {
 		return nil, ErrInvalidLayers

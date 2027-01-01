@@ -2,7 +2,7 @@
 package hash
 
 import (
-	"crypto/sha512"
+	"crypto/sha3"
 	"errors"
 	"hash"
 	"reflect"
@@ -46,19 +46,19 @@ func Hash(data []byte) [32]byte {
 	return b
 }
 
-// Hash512 returns the SHA-512 checksum of the data. It is the hash of the SSZ
+// Hash512 returns the SHA3-512 checksum of the data. It is the hash of the SSZ
 // hash tree and of the deposit tree, where two inputs with the same checksum
 // must be infeasible to find.
 func Hash512(data []byte) [64]byte {
-	return sha512.Sum512(data)
+	return sha3.Sum512(data)
 }
 
-// CustomSHA512Hasher returns the SHA-512 function for SSZ and validator duties.
-func CustomSHA512Hasher() func([]byte) [64]byte {
+// CustomSHA3_512Hasher returns the SHA3-512 function for SSZ and validator duties.
+func CustomSHA3_512Hasher() func([]byte) [64]byte {
 	return Hash512
 }
 
-// Proto hashes a protocol buffer message using sha512.
+// Proto hashes a protocol buffer message using SHA3-512.
 func Proto(msg proto.Message) (result [64]byte, err error) {
 	if msg == nil || reflect.ValueOf(msg).IsNil() {
 		return [64]byte{}, ErrNilProto

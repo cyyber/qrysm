@@ -1,7 +1,7 @@
 package p2p_test
 
 import (
-	"crypto/sha512"
+	"crypto/sha3"
 	"fmt"
 	"testing"
 
@@ -29,7 +29,7 @@ func TestMessageIDFunction_HashesCorrectlyZond(t *testing.T) {
 	combinedObj := append(params.BeaconNetworkConfig().MessageDomainInvalidSnappy[:], topicLenBytes...)
 	combinedObj = append(combinedObj, tpc...)
 	combinedObj = append(combinedObj, pMsg.Data...)
-	hashedData := sha512.Sum512(combinedObj)
+	hashedData := sha3.Sum512(combinedObj)
 	msgID := string(hashedData[:])
 	assert.Equal(t, 64, len(msgID), "Message ID is not a whole 512-bit hash")
 	assert.Equal(t, msgID, p2p.MsgID(genesisValidatorsRoot, pMsg), "Got incorrect msg id")
@@ -41,7 +41,7 @@ func TestMessageIDFunction_HashesCorrectlyZond(t *testing.T) {
 	combinedObj = append(params.BeaconNetworkConfig().MessageDomainValidSnappy[:], topicLenBytes...)
 	combinedObj = append(combinedObj, tpc...)
 	combinedObj = append(combinedObj, validObj[:]...)
-	hashedData = sha512.Sum512(combinedObj)
+	hashedData = sha3.Sum512(combinedObj)
 	msgID = string(hashedData[:])
 	assert.Equal(t, msgID, p2p.MsgID(genesisValidatorsRoot, nMsg), "Got incorrect msg id")
 }

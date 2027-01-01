@@ -4,7 +4,7 @@ import (
 	"crypto/aes"
 	"crypto/cipher"
 	"crypto/hkdf"
-	"crypto/sha512"
+	"crypto/sha3"
 	"encoding/binary"
 	"io"
 
@@ -40,17 +40,17 @@ const (
 // under a label of its own, and the two sides sign under different domains, so that no
 // value computed for one purpose can stand in for another.
 const (
-	labelHandshake = "qrysm pqsec v1 handshake"
-	labelRecipient = "qrysm pqsec v1 recipient identity"
-	labelInitiator = "qrysm pqsec v1 initiator identity"
-	labelSession   = "qrysm pqsec v1 session"
+	labelHandshake = "qrysm pqsec v2 handshake"
+	labelRecipient = "qrysm pqsec v2 recipient identity"
+	labelInitiator = "qrysm pqsec v2 initiator identity"
+	labelSession   = "qrysm pqsec v2 session"
 
-	infoHandshakeKeys = "qrysm pqsec v1 handshake keys"
-	infoSessionKeys   = "qrysm pqsec v1 session keys"
-	infoNextKey       = "qrysm pqsec v1 next frame key"
+	infoHandshakeKeys = "qrysm pqsec v2 handshake keys"
+	infoSessionKeys   = "qrysm pqsec v2 session keys"
+	infoNextKey       = "qrysm pqsec v2 next frame key"
 
-	sigDomainRecipient = "qrysm pqsec v1 recipient"
-	sigDomainInitiator = "qrysm pqsec v1 initiator"
+	sigDomainRecipient = "qrysm pqsec v2 recipient"
+	sigDomainInitiator = "qrysm pqsec v2 initiator"
 )
 
 var (
@@ -227,9 +227,9 @@ func sessionKeys(secret, helloPacket, ackPacket, identityPacket, confirmPacket [
 	return deriveKeys(secret, th, infoSessionKeys)
 }
 
-// deriveKeys derives two keys from the shared secret with HKDF-SHA-512.
+// deriveKeys derives two keys from the shared secret with HKDF-SHA3-512.
 func deriveKeys(secret, salt []byte, info string) (first, second []byte, err error) {
-	keys, err := hkdf.Key(sha512.New, secret, salt, info, 2*keyLen)
+	keys, err := hkdf.Key(sha3.New512, secret, salt, info, 2*keyLen)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -240,7 +240,7 @@ func deriveKeys(secret, salt []byte, info string) (first, second []byte, err err
 // every part are written with their length in front, so that two different sequences
 // of parts never give the same hash input.
 func transcriptHash(label string, parts ...[]byte) []byte {
-	h := sha512.New()
+	h := sha3.New512()
 	var length [4]byte
 	write := func(b []byte) {
 		binary.BigEndian.PutUint32(length[:], uint32(len(b))) // #nosec G115 -- the parts are handshake messages and keys of a few kB

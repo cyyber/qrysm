@@ -3,7 +3,7 @@ package libp2pkey
 import (
 	"bytes"
 	"crypto/rand"
-	"crypto/sha512"
+	"crypto/sha3"
 	"testing"
 
 	"github.com/libp2p/go-libp2p/core/crypto"
@@ -18,7 +18,7 @@ import (
 // The seed of the key which the tests with fixed values use, and its peer ID.
 var testSeed = bytes.Repeat([]byte{0x5a}, nodekey.SeedSize)
 
-const pinnedPeerID = "8Vv39wxfHYvESprjM8E7FkR4mNDTmAKVAaUFFS8tDBfGtTD4mps3pcNVqowf1hkJLy7kyNvhji4HJK8vMaFdn2ddqP"
+const pinnedPeerID = "8tUM2QmbafDbzwdThSg12QLv4qShrkdbdQEPLa7WiWwkpNtb668jTa4ZW82FfHjpoRAuQiG3xcdEpedagKTfx5scAL"
 
 func testKey(t *testing.T) (*nodekey.PrivateKey, *PrivateKey) {
 	t.Helper()
@@ -73,16 +73,16 @@ func TestKeys_PeerID(t *testing.T) {
 	assert.Equal(t, true, id.MatchesPublicKey(key.GetPublic()), "peer ID does not match the public key")
 	assert.Equal(t, true, id.MatchesPrivateKey(key), "peer ID does not match the private key")
 
-	// The key is too large to be part of the peer ID, which is the SHA-512 hash of
-	// it: a multihash with the code 0x13 and 64 bytes of digest.
+	// The key is too large to be part of the peer ID, which is the SHA3-512 hash of
+	// it: a multihash with the code 0x14 and 64 bytes of digest.
 	_, err = id.ExtractPublicKey()
 	assert.Equal(t, peer.ErrNoPublicKey, err)
 	enc, err := crypto.MarshalPublicKey(key.GetPublic())
 	require.NoError(t, err)
-	digest := sha512.Sum512(enc)
-	assert.DeepEqual(t, append([]byte{0x13, 0x40}, digest[:]...), []byte(id))
+	digest := sha3.Sum512(enc)
+	assert.DeepEqual(t, append([]byte{0x14, 0x40}, digest[:]...), []byte(id))
 	assert.Equal(t, 90, len(id.String()))
-	assert.Equal(t, "8V", id.String()[:2])
+	assert.Equal(t, "8t", id.String()[:2])
 
 	// Another key has another ID.
 	otherKey, _ := testKey(t)
@@ -111,22 +111,32 @@ func TestCheckPeerIDs(t *testing.T) {
 	require.NoError(t, CheckPeerIDs())
 }
 
+func TestPeerIDMultiaddrRejectsInvalidDigest(t *testing.T) {
+	// CID encoding exercises validation independently of the base58 prefix.
+	for _, header := range [][]byte{{0x13, 0x40}, {0x14, 0x20}} {
+		id := peer.ID(append(header, make([]byte, header[1])...))
+		_, err := ma.NewMultiaddr("/p2p/" + peer.ToCid(id).String())
+		assert.NotNil(t, err)
+	}
+}
+
 // A peer ID which libp2p derives without the patch is a SHA-256 hash. It is told apart.
 func TestCheckPeerIDHash(t *testing.T) {
-	sha512ID := peer.ID(append([]byte{0x13, 0x40}, make([]byte, 64)...))
-	require.NoError(t, checkPeerIDHash(sha512ID))
+	sha3ID := peer.ID(append([]byte{0x14, 0x40}, make([]byte, 64)...))
+	require.NoError(t, checkPeerIDHash(sha3ID))
 
 	sha256ID, err := peer.Decode("QmSoMnqxGaHjJztQcLzEirMmbso4T2J1mPX8Rj1JUJgHTm")
 	require.NoError(t, err)
 	for name, id := range map[string]peer.ID{
 		"SHA-256":              sha256ID,
-		"SHA-512, cut short":   sha512ID[:len(sha512ID)-1],
-		"SHA-512, wrong size":  peer.ID(append([]byte{0x13, 0x20}, make([]byte, 64)...)),
+		"legacy SHA-512":       peer.ID(append([]byte{0x13, 0x40}, make([]byte, 64)...)),
+		"SHA3-512, cut short":  sha3ID[:len(sha3ID)-1],
+		"SHA3-512, wrong size": peer.ID(append([]byte{0x14, 0x20}, make([]byte, 64)...)),
 		"key inside of the ID": peer.ID(append([]byte{0x00, 0x24}, make([]byte, 36)...)),
 		"empty":                "",
 	} {
 		err := checkPeerIDHash(id)
-		assert.ErrorContains(t, "com_github_libp2p_go_libp2p-peer-id-sha512.patch was not applied", err, name)
+		assert.ErrorContains(t, "com_github_libp2p_go_libp2p-peer-id-sha3-512.patch was not applied", err, name)
 		assert.ErrorContains(t, "hack/go-patched.sh", err, name)
 	}
 }
@@ -134,7 +144,7 @@ func TestCheckPeerIDHash(t *testing.T) {
 // The peer ID of a node key must not change with the Go version, the platform or a
 // later version of a library, or every node would get a new identity. The expected
 // values were computed outside of libp2p from the public key: the encoded key is the
-// protobuf message of libp2p with key type 1024, and the ID is the SHA-512 multihash
+// protobuf message of libp2p with key type 1024, and the ID is the SHA3-512 multihash
 // of it.
 func TestKeys_PeerIDIsPinned(t *testing.T) {
 	nodeKey, err := nodekey.FromSeed(testSeed)

@@ -350,7 +350,7 @@ func ComputeProposerIndex(bState state.ReadOnlyValidators, activeIndices []primi
 		return 0, errors.New("empty active indices list")
 	}
 	maxRandomByte := uint64(1<<8 - 1)
-	hashFunc := hash.CustomSHA512Hasher()
+	hashFunc := hash.CustomSHA3_512Hasher()
 
 	for i := uint64(0); ; i++ {
 		candidateIndex, err := ComputeShuffledIndex(primitives.ValidatorIndex(i%length), length, seed, true /* shuffle */)

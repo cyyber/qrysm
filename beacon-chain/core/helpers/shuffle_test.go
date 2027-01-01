@@ -42,11 +42,11 @@ func TestShuffleList_OK(t *testing.T) {
 	if reflect.DeepEqual(list1, list2) {
 		t.Errorf("2 shuffled lists shouldn't be equal")
 	}
-	assert.DeepEqual(t, []primitives.ValidatorIndex{1, 6, 5, 7, 9, 8, 3, 4, 2, 0}, list1, "List 1 was incorrectly shuffled got")
-	assert.DeepEqual(t, []primitives.ValidatorIndex{6, 7, 3, 9, 4, 2, 1, 8, 0, 5}, list2, "List 2 was incorrectly shuffled got")
+	assert.DeepEqual(t, []primitives.ValidatorIndex{9, 5, 4, 1, 6, 2, 0, 8, 3, 7}, list1, "List 1 was incorrectly shuffled got")
+	assert.DeepEqual(t, []primitives.ValidatorIndex{5, 7, 4, 9, 1, 3, 6, 0, 2, 8}, list2, "List 2 was incorrectly shuffled got")
 }
 
-func TestShuffleIndex_SHA512Windows(t *testing.T) {
+func TestShuffleIndex_SHA3_512Windows(t *testing.T) {
 	// Independent 90-round reference vectors covering both halves of a digest
 	// and the next window. Only the last byte of the seed is set.
 	params.SetupTestConfigCleanup(t)
@@ -55,8 +55,8 @@ func TestShuffleIndex_SHA512Windows(t *testing.T) {
 	params.OverrideBeaconConfig(cfg)
 	seed := [64]byte{63: 1}
 	for _, pair := range [][2]primitives.ValidatorIndex{
-		{0, 123}, {255, 494}, {256, 913}, {511, 796},
-		{512, 156}, {513, 679}, {1023, 830}, {1024, 88},
+		{0, 136}, {255, 727}, {256, 952}, {511, 523},
+		{512, 406}, {513, 438}, {1023, 589}, {1024, 1008},
 	} {
 		got, err := ShuffledIndex(pair[0], 1025, seed)
 		require.NoError(t, err)

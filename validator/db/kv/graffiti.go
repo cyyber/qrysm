@@ -18,7 +18,7 @@ func (s *Store) SaveGraffitiOrderedIndex(_ context.Context, index uint64) error 
 }
 
 // GraffitiOrderedIndex resets the ordered index when the file checksum changes.
-// This also restarts the sequence once when replacing a stored 32-byte checksum.
+// This also restarts the sequence once when upgrading to SHA3-512.
 func (s *Store) GraffitiOrderedIndex(_ context.Context, fileHash [64]byte) (uint64, error) {
 	orderedIndex := uint64(0)
 	err := s.db.Update(func(tx *bolt.Tx) error {

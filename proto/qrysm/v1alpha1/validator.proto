@@ -631,7 +631,7 @@ message Validator {
     uint64 withdrawable_epoch = 8 [(theqrl.qrl.ext.cast_type) = "github.com/theQRL/qrysm/consensus-types/primitives.Epoch"];
 
     // 64 byte RANDAO hash-onion commitment. A block proposed by this validator
-    // must carry a randao_reveal whose SHA-512 equals this value; the reveal
+    // must carry a randao_reveal whose SHA3-512 equals this value; the reveal
     // then becomes the new commitment.
     bytes randao_commitment = 9 [(theqrl.qrl.ext.ssz_size) = "64"];
 }

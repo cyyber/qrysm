@@ -1,7 +1,7 @@
 package p2p
 
 import (
-	"crypto/sha512"
+	"crypto/sha3"
 
 	pubsubpb "github.com/libp2p/go-libp2p-pubsub/pb"
 	"github.com/theQRL/qrysm/beacon-chain/p2p/encoder"
@@ -12,9 +12,8 @@ import (
 	"github.com/theQRL/qrysm/network/forks"
 )
 
-// msgIDSize is the size of a message ID in bytes. The ID is a whole SHA-512 hash, which
-// gives 256 bits of security against two messages with the same ID.
-const msgIDSize = sha512.Size
+// msgIDSize is the length of the full SHA3-512 digest used as a gossip message ID.
+const msgIDSize = 64
 
 // invalidMsgID returns the ID of a message for which no ID can be computed.
 func invalidMsgID() string {
@@ -26,7 +25,7 @@ func invalidMsgID() string {
 // MsgID is a content addressable ID function.
 //
 // The ID is derived as the Ethereum Beacon Chain spec defines it, except that it is the
-// whole SHA-512 hash, 64 bytes, in place of the first 20 bytes of the SHA-256 hash. See
+// whole SHA3-512 hash, 64 bytes, in place of the first 20 bytes of the SHA-256 hash. See
 // postAltairMsgID for the data which is hashed.
 func MsgID(genesisValidatorsRoot []byte, pmsg *pubsubpb.Message) string {
 	if pmsg == nil || pmsg.Data == nil || pmsg.Topic == nil {
@@ -53,12 +52,12 @@ func MsgID(genesisValidatorsRoot []byte, pmsg *pubsubpb.Message) string {
 // The message-id incorporates the message topic along with the message data. These are fields of the Message Protobuf, and
 // interpreted as empty byte strings if missing. The message-id is the following 64 byte value computed from the message:
 //
-// If message.data has a valid snappy decompression, set message-id to the SHA512 hash of the concatenation of
+// If message.data has a valid snappy decompression, set message-id to the SHA3-512 hash of the concatenation of
 // the following data: MESSAGE_DOMAIN_VALID_SNAPPY, the length of the topic byte string (encoded as little-endian uint64), the topic
-// byte string, and the snappy decompressed message data: i.e. SHA512(MESSAGE_DOMAIN_VALID_SNAPPY + uint_to_bytes(uint64(len(message.topic)))
-// + message.topic + snappy_decompress(message.data)). Otherwise, set message-id to the SHA512 hash of the concatenation
+// byte string, and the snappy decompressed message data: i.e. SHA3-512(MESSAGE_DOMAIN_VALID_SNAPPY + uint_to_bytes(uint64(len(message.topic)))
+// + message.topic + snappy_decompress(message.data)). Otherwise, set message-id to the SHA3-512 hash of the concatenation
 // of the following data: MESSAGE_DOMAIN_INVALID_SNAPPY, the length of the topic byte string (encoded as little-endian uint64),
-// the topic byte string, and the raw message data: i.e. SHA512(MESSAGE_DOMAIN_INVALID_SNAPPY + uint_to_bytes(uint64(len(message.topic))) + message.topic + message.data).
+// the topic byte string, and the raw message data: i.e. SHA3-512(MESSAGE_DOMAIN_INVALID_SNAPPY + uint_to_bytes(uint64(len(message.topic))) + message.topic + message.data).
 func postAltairMsgID(pmsg *pubsubpb.Message, fEpoch primitives.Epoch) string {
 	topic := *pmsg.Topic
 	topicLen := len(topic)
@@ -96,7 +95,7 @@ func postAltairMsgID(pmsg *pubsubpb.Message, fEpoch primitives.Epoch) string {
 		combinedData = append(combinedData, topicLenBytes...)
 		combinedData = append(combinedData, topic...)
 		combinedData = append(combinedData, pmsg.Data...)
-		h := sha512.Sum512(combinedData)
+		h := sha3.Sum512(combinedData)
 		return bytesutil.UnsafeCastToString(h[:])
 	}
 	totalLength, err := math.AddInt(
@@ -115,6 +114,6 @@ func postAltairMsgID(pmsg *pubsubpb.Message, fEpoch primitives.Epoch) string {
 	combinedData = append(combinedData, topicLenBytes...)
 	combinedData = append(combinedData, topic...)
 	combinedData = append(combinedData, decodedData...)
-	h := sha512.Sum512(combinedData)
+	h := sha3.Sum512(combinedData)
 	return bytesutil.UnsafeCastToString(h[:])
 }

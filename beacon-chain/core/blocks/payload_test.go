@@ -388,7 +388,8 @@ func Test_ProcessPayloadHeader(t *testing.T) {
 	wrappedHeader, err := consensusblocks.WrappedExecutionPayloadHeaderZond(&enginev1.ExecutionPayloadHeaderZond{BlockHash: []byte{'a'}}, 0)
 	require.NoError(t, err)
 	require.NoError(t, st.SetLatestExecutionPayloadHeader(wrappedHeader))
-	wdRoot, err := hex.DecodeString("fc124936a43fa36863c46ceecf4442ad9e26b53e71e8f13f7ed9c0f04e411a93520f2a26cbf2cbfb01371b9b0ca4b94d755f5c7d7594c52b49bebaef43d08da5")
+	// Empty withdrawal list with a limit of 16 and the SHA3-512 length mix-in.
+	wdRoot, err := hex.DecodeString("da2e77c79d8552b5606874bf5ac9bfb71663ca4a7770f9313cac0a2f70b5b0a82a600161ad455b4454408b795a03bf4581e661a13788a1af90138c7d240069c8")
 	require.NoError(t, err)
 	tests := []struct {
 		name   string

@@ -1,7 +1,7 @@
 package randao
 
 import (
-	"crypto/sha512"
+	"crypto/sha3"
 	"testing"
 
 	"github.com/theQRL/qrysm/testing/require"
@@ -9,9 +9,9 @@ import (
 
 func TestCommitmentMatchesManualChain(t *testing.T) {
 	seed := []byte("seed-a")
-	x := sha512.Sum512(append([]byte("qrl-randao-onion-v1"), seed...))
+	x := sha3.Sum512(append([]byte("qrl-randao-onion-v1"), seed...))
 	for range 5 {
-		x = sha512.Sum512(x[:])
+		x = sha3.Sum512(x[:])
 	}
 	require.Equal(t, x, Commitment(seed, 5))
 

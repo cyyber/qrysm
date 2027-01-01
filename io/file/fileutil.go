@@ -1,7 +1,7 @@
 package file
 
 import (
-	"crypto/sha512"
+	"crypto/sha3"
 	"encoding/base64"
 	"fmt"
 	"io"
@@ -289,8 +289,8 @@ func DirsEqual(src, dst string) bool {
 	return hash1 == hash2
 }
 
-// HashDir hashes each file with SHA-512, then hashes the sorted list of file
-// digests and relative paths with SHA-512.
+// HashDir hashes each file with SHA3-512, then hashes the sorted list of file
+// digests and relative paths with SHA3-512.
 // Implementation is based on https://github.com/golang/mod/blob/release-branch.go1.15/sumdb/dirhash/hash.go
 func HashDir(dir string) (string, error) {
 	files, err := DirFiles(dir)
@@ -298,7 +298,7 @@ func HashDir(dir string) (string, error) {
 		return "", err
 	}
 
-	h := sha512.New()
+	h := sha3.New512()
 	files = slices.Clone(files)
 	sort.Strings(files)
 	for _, file := range files {
@@ -306,7 +306,7 @@ func HashDir(dir string) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		hf := sha512.New()
+		hf := sha3.New512()
 		_, err = io.Copy(hf, fd)
 		if err != nil {
 			return "", err

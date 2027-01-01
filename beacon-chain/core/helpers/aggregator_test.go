@@ -15,7 +15,7 @@ import (
 )
 
 func TestAggregatorSelection_Golden(t *testing.T) {
-	// Independently calculated SHA-512 vectors for the specified fixed-width
+	// Independently calculated SHA3-512 vectors for the specified fixed-width
 	// little-endian encoding. They detect changes that would split client and BN.
 	seed := bytes.Repeat([]byte{0x42}, 64)
 	var selected []primitives.ValidatorIndex
@@ -26,7 +26,7 @@ func TestAggregatorSelection_Golden(t *testing.T) {
 			selected = append(selected, i)
 		}
 	}
-	require.DeepEqual(t, []primitives.ValidatorIndex{2, 7, 22, 31, 36, 59, 73, 87, 112}, selected)
+	require.DeepEqual(t, []primitives.ValidatorIndex{2, 33, 46, 54, 55, 58, 82, 107, 125, 126}, selected)
 }
 
 func TestAggregatorSelection_DutySeparation(t *testing.T) {
@@ -89,9 +89,9 @@ func TestAggregatorSelectionSeed_ChainAndLookahead(t *testing.T) {
 	require.NoError(t, err)
 	seed, err := helpers.AggregatorSelectionSeed(st, epoch)
 	require.NoError(t, err)
-	// SHA-512 of the chain label, genesis root and the full epoch-10
+	// SHA3-512 of the chain label, genesis root and the full epoch-10
 	// selection seed for an all-zero RANDAO mix.
-	const expected = "9a19e8321d431bd58cbbda95fc63142a4ecb730a258ed09b99f02ccd6307ea0e92227e7647394921be6b473c46ed15d3a766e54a59cef61dd42a47fad11a1491"
+	const expected = "8d0e9c4a6754e625887834c223b737ca7005f3aebd5863839f8c3703f185c96a224f5ce29b497e594e94d33f4726ec4f30f8775252cb2653082a52abb0a87165"
 	require.Equal(t, expected, hex.EncodeToString(seed[:]))
 	// The current epoch's changing randomness must not affect its lottery.
 	require.NoError(t, st.UpdateRandaoMixesAtIndex(uint64(epoch), [64]byte{2}))

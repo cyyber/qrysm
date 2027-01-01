@@ -1,7 +1,7 @@
 // Package pqsec is the security transport of the libp2p connections of a node. It
 // authenticates the two peers of a connection and encrypts what they send, with
 // post-quantum cryptography only: ML-KEM-1024 for the key agreement, Falcon-1024 for
-// the identities, HKDF-SHA-512 and AES-256-GCM. It takes the place of the Noise
+// the identities, HKDF-SHA3-512 and AES-256-GCM. It takes the place of the Noise
 // transport of libp2p, which uses X25519 and the classical identity key of a peer.
 //
 // # Handshake
@@ -19,7 +19,7 @@
 // is made with is used for this one connection only, so a node key that leaks later does
 // not reveal the content of earlier connections.
 //
-// Each side then proves its identity with a signature of a SHA-512 hash of everything
+// Each side then proves its identity with a signature of a SHA3-512 hash of everything
 // exchanged so far, together with its own public key. The initiator's signature also
 // covers the recipient's public key. A signature made in one handshake is therefore of
 // no use in any other, and a party in the middle that replaces the ML-KEM key or the
@@ -32,11 +32,12 @@
 // sends its own identity, so the initiator's identity is only revealed to the peer it
 // meant to reach.
 //
-// All keys are derived with HKDF-SHA-512 from the shared secret, salted with a hash of
+// All keys are derived with HKDF-SHA3-512 from the shared secret, salted with a hash of
 // the handshake messages. The session keys depend on all four messages.
 //
-// The handshake is the one of the RLPx transport of go-qrl, with labels of its own, a
-// fixed layout of the messages, and the peer ID in place of the node ID.
+// The handshake follows the RLPx exchange in go-qrl. Qrysm uses its own
+// transcript hash, key derivation and labels, fixed message layouts and
+// peer IDs in place of node IDs.
 //
 // # Framing
 //
@@ -46,7 +47,7 @@
 // are a counter that starts at zero and is incremented for every frame, so a frame that
 // is dropped, repeated, reordered or modified makes authentication fail on the receiving
 // side. After 65536 frames the key of a direction is replaced by a key derived from it
-// with HKDF-SHA-512, and the counter starts again.
+// with HKDF-SHA3-512, and the counter starts again.
 package pqsec
 
 import (
@@ -61,8 +62,9 @@ import (
 	"github.com/theQRL/qrysm/crypto/libp2pkey"
 )
 
-// ID is the protocol ID of the security transport.
-const ID = "/qrl/pqsec/1"
+// Version 2 uses SHA3-512 for the transcript and HKDF. Advertise a separate
+// protocol ID so peers with the old key schedule cannot negotiate this transport.
+const ID = "/qrl/pqsec/2"
 
 // Transport secures connections with the handshake and the framing of this package.
 type Transport struct {

@@ -110,7 +110,7 @@ func NextSyncCommitteeIndices(ctx context.Context, s state.BeaconState) ([]primi
 	cfg := params.BeaconConfig()
 	syncCommitteeSize := cfg.SyncCommitteeSize
 	cIndices := make([]primitives.ValidatorIndex, 0, syncCommitteeSize)
-	hashFunc := hash.CustomSHA512Hasher()
+	hashFunc := hash.CustomSHA3_512Hasher()
 
 	for i := primitives.ValidatorIndex(0); uint64(len(cIndices)) < params.BeaconConfig().SyncCommitteeSize; i++ {
 		if ctx.Err() != nil {

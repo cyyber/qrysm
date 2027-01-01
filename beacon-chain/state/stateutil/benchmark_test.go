@@ -18,7 +18,7 @@ func BenchmarkMerkleize_Buffered(b *testing.B) {
 		leafIndexer := func(i uint64) []byte {
 			return chunks[i][:]
 		}
-		return ssz.Merkleize(ssz.NewHasherFunc(hash.CustomSHA512Hasher()), count, limit, leafIndexer), nil
+		return ssz.Merkleize(ssz.NewHasherFunc(hash.CustomSHA3_512Hasher()), count, limit, leafIndexer), nil
 	}
 
 	b.ReportAllocs()

@@ -5,7 +5,7 @@ import (
 	"context"
 	"crypto/cipher"
 	"crypto/hkdf"
-	"crypto/sha512"
+	"crypto/sha3"
 	"encoding/binary"
 	"io"
 	"net"
@@ -95,7 +95,7 @@ func (c *frameCipher) advance() error {
 	if c.count < c.rekeyAfter {
 		return nil
 	}
-	next, err := hkdf.Key(sha512.New, c.key, nil, infoNextKey, keyLen)
+	next, err := hkdf.Key(sha3.New512, c.key, nil, infoNextKey, keyLen)
 	if err != nil {
 		return err
 	}

@@ -228,7 +228,7 @@ func MerkleizeVector(elements [][64]byte, length uint64) [64]byte {
 			zerohash := trie.ZeroHashes[i]
 			elements = append(elements, zerohash)
 		}
-		elements = htr.VectorizedSha512(elements)
+		elements = htr.VectorizedSHA3_512(elements)
 	}
 	return elements[0]
 }

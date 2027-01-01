@@ -192,7 +192,7 @@ func TestFieldTrie_NativeState_fieldConvertersNative(t *testing.T) {
 				},
 				convertAll: true,
 			},
-			wantHex: []string{"0x382bf4ce5a0d82ed21457318f0637a105a1efcd08dfcd5b22293febcdc9f73207dd4680d7bf38961ce36602396ecc70373600d031f36ff58bb6ffa4a61ad8693"},
+			wantHex: []string{"0xa93fc8b014d9356bfbe55863b83e4bdeeecbcc27fe40e631e6282903e796f00c18e8df6178ec9dadf0b3aebbd9dbffca6e56769052f23891bebc5eefba43277f"},
 		},
 		{
 			name: "ExecutionDataVotes convertAll false",
@@ -211,7 +211,7 @@ func TestFieldTrie_NativeState_fieldConvertersNative(t *testing.T) {
 				},
 				convertAll: false,
 			},
-			wantHex: []string{"0x382bf4ce5a0d82ed21457318f0637a105a1efcd08dfcd5b22293febcdc9f73207dd4680d7bf38961ce36602396ecc70373600d031f36ff58bb6ffa4a61ad8693"},
+			wantHex: []string{"0xa93fc8b014d9356bfbe55863b83e4bdeeecbcc27fe40e631e6282903e796f00c18e8df6178ec9dadf0b3aebbd9dbffca6e56769052f23891bebc5eefba43277f"},
 		},
 		{
 			name: "ExecutionDataVotes type not found",
@@ -246,7 +246,7 @@ func TestFieldTrie_NativeState_fieldConvertersNative(t *testing.T) {
 				},
 				convertAll: true,
 			},
-			wantHex: []string{"0x3a4c7d0aa7df2d993c6660d215749786e7adbedd39f4dc3c1bd7dd381bb8bcaf87a0788d0342b5072fc445b200b9b701d83910aeba368658b1ef8c633e9928a1"},
+			wantHex: []string{"0x6912b9512fde12254e7409334edb42bfe4df4e29e307ab3f5776332cc9e181932d4e1d5c56253637f8581a10f2a08dc926a1dec58387f91c36ba6cc308a19950"},
 		},
 		{
 			name: "Validators not found",

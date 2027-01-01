@@ -108,7 +108,7 @@ func OptimizedValidatorRoots(validators []*qrysmpb.Validator) ([][64]byte, error
 	for range validatorTreeDepth {
 		// Overwrite input lists as we are hashing by level
 		// and only need the highest level to proceed.
-		roots = htr.VectorizedSha512(roots)
+		roots = htr.VectorizedSHA3_512(roots)
 	}
 	return roots, nil
 }

@@ -71,7 +71,7 @@ func ReturnTrieLayerVariable(elements [][64]byte, length uint64) [][]*[64]byte {
 		}
 
 		layers[i+1] = make([]*[64]byte, layerLen/2)
-		elements = htr.VectorizedSha512(elements)
+		elements = htr.VectorizedSHA3_512(elements)
 		for j := range elements {
 			layers[i+1][j] = &elements[j]
 		}
@@ -81,7 +81,7 @@ func ReturnTrieLayerVariable(elements [][64]byte, length uint64) [][]*[64]byte {
 
 // RecomputeFromLayer recomputes specific branches of a fixed sized trie depending on the provided changed indexes.
 func RecomputeFromLayer(changedLeaves [][64]byte, changedIdx []uint64, layer [][]*[64]byte) ([64]byte, [][]*[64]byte, error) {
-	hasher := hash.CustomSHA512Hasher()
+	hasher := hash.CustomSHA3_512Hasher()
 	for i, idx := range changedIdx {
 		layer[0][idx] = &changedLeaves[i]
 	}
@@ -117,7 +117,7 @@ func RecomputeFromLayer(changedLeaves [][64]byte, changedIdx []uint64, layer [][
 
 // RecomputeFromLayerVariable recomputes specific branches of a variable sized trie depending on the provided changed indexes.
 func RecomputeFromLayerVariable(changedLeaves [][64]byte, changedIdx []uint64, layer [][]*[64]byte) ([64]byte, [][]*[64]byte, error) {
-	hasher := hash.CustomSHA512Hasher()
+	hasher := hash.CustomSHA3_512Hasher()
 	if len(changedIdx) == 0 {
 		return *layer[0][0], layer, nil
 	}
@@ -252,7 +252,7 @@ func AddInMixin(root [64]byte, length uint64) ([64]byte, error) {
 // the resulting layers of the trie based on the appropriate depth. This function
 // pads the leaves to a length of 32.
 func Merkleize(leaves [][]byte) [][][]byte {
-	hashFunc := hash.CustomSHA512Hasher()
+	hashFunc := hash.CustomSHA3_512Hasher()
 	layers := make([][][]byte, ssz.Depth(uint64(len(leaves)))+1)
 	for len(leaves) != 32 {
 		leaves = append(leaves, make([]byte, 64))
@@ -293,7 +293,7 @@ func MerkleizeTrieLeaves(layers [][][64]byte, hashLayer [][64]byte) ([][][64]byt
 		if !math.IsPowerOf2(uint64(len(hashLayer))) {
 			return nil, nil, errors.Errorf("hash layer is a non power of 2: %d", len(hashLayer))
 		}
-		hashLayer = htr.VectorizedSha512(hashLayer)
+		hashLayer = htr.VectorizedSHA3_512(hashLayer)
 		layers[i] = hashLayer
 		i++
 	}

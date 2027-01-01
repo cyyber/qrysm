@@ -233,14 +233,14 @@ func TestHashDir(t *testing.T) {
 	t.Run("empty directory", func(t *testing.T) {
 		hash, err := file.HashDir(t.TempDir())
 		assert.NoError(t, err)
-		assert.Equal(t, "hashdir:z4PhNX7vuL3xVChQ1m2AB9Yg5AULVxXcg/SpIdNs6c5H0NE8XYXysP+DGNKHfuwvY7kxvUdBeoGlODJ6+SfaPg==", hash)
+		assert.Equal(t, "hashdir:pp9zzKI6msXItWfcGFp1bpfJghZP4lhZ4NHcwUdcgKYVshI68fX5TBHj6UAsOsVY9QAZnZW20+MBdYWGKB3NJg==", hash)
 	})
 
 	t.Run("non-empty directory", func(t *testing.T) {
 		tmpDir, _ := tmpDirWithContents(t)
 		hash, err := file.HashDir(tmpDir)
 		assert.NoError(t, err)
-		assert.Equal(t, "hashdir:atX3JxlIJe2vHxMMwimcaSbaBtbQ/9MYQ0xLisexUSjRqNv2+10dDqy0uwO+03T2AaCdcnk+iWrsGRKLS/mekQ==", hash)
+		assert.Equal(t, "hashdir:/Wp7sF5jei1lsOUMH08cc7ZOXSooh9arfjm9+tlsfb5tUxy+18fJKjmlu9af84jnaiV2lGqWSf2M/ane8406LQ==", hash)
 	})
 }
 

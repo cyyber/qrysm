@@ -1,7 +1,7 @@
 package htr
 
 import (
-	"crypto/sha512"
+	"crypto/sha3"
 	"encoding/binary"
 	"errors"
 	"math/bits"
@@ -222,7 +222,7 @@ func (h *Hasher) MerkleizeWithMixin(indx int, num, limit uint64) {
 	var pair [2 * ChunkSize]byte
 	copy(pair[:ChunkSize], root[:])
 	binary.LittleEndian.PutUint64(pair[ChunkSize:], num)
-	mixed := sha512.Sum512(pair[:])
+	mixed := sha3.Sum512(pair[:])
 	h.buf = append(h.buf[:indx], mixed[:]...)
 }
 

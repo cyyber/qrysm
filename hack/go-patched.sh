@@ -24,8 +24,8 @@ set -euo pipefail
 # The patched modules: module path and patch file in third_party/. MODULE.bazel lists
 # the same patches for Bazel.
 patches=(
-    "github.com/libp2p/go-libp2p com_github_libp2p_go_libp2p-peer-id-sha512.patch"
-    "github.com/multiformats/go-multiaddr com_github_multiformats_go_multiaddr-peer-id-sha512.patch"
+    "github.com/libp2p/go-libp2p com_github_libp2p_go_libp2p-peer-id-sha3-512.patch"
+    "github.com/multiformats/go-multiaddr com_github_multiformats_go_multiaddr-peer-id-sha3-512.patch"
 )
 
 die() {

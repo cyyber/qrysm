@@ -128,7 +128,7 @@ func (b *BeaconState) AppendHistoricalSummaries(summary *qrysmpb.HistoricalSumma
 // of the beacon state. This method performs slice reads and the caller MUST
 // hold the lock before calling this method.
 func (b *BeaconState) recomputeRoot(idx int) {
-	hashFunc := hash.CustomSHA512Hasher()
+	hashFunc := hash.CustomSHA3_512Hasher()
 	layers := b.merkleLayers
 	// The merkle tree structure looks as follows:
 	// [[r1, r2, r3, r4], [parent1, parent2], [root]]

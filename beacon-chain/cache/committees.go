@@ -1,7 +1,7 @@
 package cache
 
 import (
-	"crypto/sha512"
+	"crypto/sha3"
 	"encoding/binary"
 	"errors"
 
@@ -29,7 +29,7 @@ type CommitteeKey struct {
 // must still be used for shuffling.
 func NewCommitteeKey(seed [64]byte, indices []primitives.ValidatorIndex) CommitteeKey {
 	cfg := params.BeaconConfig()
-	h := sha512.New()
+	h := sha3.New512()
 	var encoded [8]byte
 	for _, parameter := range []uint64{uint64(cfg.SlotsPerEpoch), cfg.TargetCommitteeSize, cfg.MaxCommitteesPerSlot, uint64(cfg.ShuffleRoundCount)} {
 		binary.LittleEndian.PutUint64(encoded[:], parameter)

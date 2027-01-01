@@ -35,14 +35,14 @@ func TestSyncCommitteeIndices_CanGet(t *testing.T) {
 		return st
 	}
 
-	t.Run("SHA-512 sampling across digest boundaries", func(t *testing.T) {
+	t.Run("SHA3-512 sampling across digest boundaries", func(t *testing.T) {
 		helpers.ClearCache()
 		t.Cleanup(helpers.ClearCache)
 		// Reference vector for epoch 1, zero RANDAO mix and 128 validators
-		// at 1/20 of the maximum effective balance. The last draw is at i=272.
+		// at 1/20 of the maximum effective balance. Draw 208 supplies the twelfth index.
 		got, err := altair.NextSyncCommitteeIndices(context.Background(), getState(t, 128))
 		require.NoError(t, err)
-		want := []primitives.ValidatorIndex{121, 59, 81, 65, 10, 120, 93, 101, 85, 91, 69, 88}
+		want := []primitives.ValidatorIndex{83, 18, 76, 31, 119, 17, 53, 61, 38, 47, 66, 88}
 		require.Equal(t, int(params.BeaconConfig().SyncCommitteeSize), len(got))
 		require.DeepEqual(t, want, got[:len(want)])
 	})

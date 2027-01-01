@@ -12,7 +12,7 @@ import (
 )
 
 func FuzzSparseMerkleTrie_HashTreeRoot(f *testing.F) {
-	h := hash.Hash([]byte("hi"))
+	h := hash.Hash512([]byte("hi"))
 	pb := &qrysmpb.SparseMerkleTrie{
 		Layers: []*qrysmpb.TrieLayer{
 			{
@@ -47,7 +47,7 @@ func FuzzSparseMerkleTrie_HashTreeRoot(f *testing.F) {
 }
 
 func FuzzSparseMerkleTrie_MerkleProof(f *testing.F) {
-	h := hash.Hash([]byte("hi"))
+	h := hash.Hash512([]byte("hi"))
 	pb := &qrysmpb.SparseMerkleTrie{
 		Layers: []*qrysmpb.TrieLayer{
 			{
@@ -82,7 +82,7 @@ func FuzzSparseMerkleTrie_MerkleProof(f *testing.F) {
 }
 
 func FuzzSparseMerkleTrie_Insert(f *testing.F) {
-	h := hash.Hash([]byte("hi"))
+	h := hash.Hash512([]byte("hi"))
 	pb := &qrysmpb.SparseMerkleTrie{
 		Layers: []*qrysmpb.TrieLayer{
 			{

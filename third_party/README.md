@@ -80,15 +80,15 @@ A patch that the go command needs as well has to be listed in that script, next 
 
 ## Peer ID patches
 
-- `com_github_libp2p_go_libp2p-peer-id-sha512.patch`
-- `com_github_multiformats_go_multiaddr-peer-id-sha512.patch`
+- `com_github_libp2p_go_libp2p-peer-id-sha3-512.patch`
+- `com_github_multiformats_go_multiaddr-peer-id-sha3-512.patch`
 
-libp2p derives the peer ID of a node by hashing its public key with SHA-256, and go-multiaddr
-accepts only such a peer ID in an address. With these patches the peer ID of a node is the SHA-512
-hash of its public key: go-libp2p derives and reads it, go-multiaddr accepts it. Finding two keys
-with the same peer ID then takes about 2^256 hash computations instead of 2^128. Such a peer ID
-has 90 characters and starts with `8V`. Peer IDs with a SHA-256 hash, and those which hold a short
-public key as it is, are still read.
+Qrysm derives a Falcon node's peer ID from the SHA3-512 hash of its protobuf-encoded
+public key. The patches let go-libp2p and go-multiaddr read this multihash (code
+`0x14`, digest length `0x40`). Its base58 encoding has 90 characters and begins with
+`8t`. The parsers retain support for standard SHA-256 and inline IDs. Refresh static
+peer addresses when switching to this network. The same key now has a different ID.
+The matching transport protocol is `/qrl/pqsec/2`.
 
 Both patches have to be applied or neither. A program with only one of them, or with none, would
 derive other peer IDs than the rest of the network and could not connect to it, so a beacon node
@@ -98,6 +98,6 @@ checks at start that it was built with both and does not start otherwise
 When go-libp2p or go-multiaddr is updated, check that the patches still apply:
 
 ```
-patch --dry-run -p1 -d "$(go list -m -f '{{.Dir}}' github.com/libp2p/go-libp2p)" < third_party/com_github_libp2p_go_libp2p-peer-id-sha512.patch
-patch --dry-run -p1 -d "$(go list -m -f '{{.Dir}}' github.com/multiformats/go-multiaddr)" < third_party/com_github_multiformats_go_multiaddr-peer-id-sha512.patch
+patch --dry-run -p1 -d "$(go list -m -f '{{.Dir}}' github.com/libp2p/go-libp2p)" < third_party/com_github_libp2p_go_libp2p-peer-id-sha3-512.patch
+patch --dry-run -p1 -d "$(go list -m -f '{{.Dir}}' github.com/multiformats/go-multiaddr)" < third_party/com_github_multiformats_go_multiaddr-peer-id-sha3-512.patch
 ```

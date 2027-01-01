@@ -19,7 +19,7 @@ package main
 
 import (
 	"bytes"
-	"crypto/sha512"
+	"crypto/sha3"
 	"fmt"
 	"os"
 	"os/exec"
@@ -108,7 +108,7 @@ func corpus(c *cli.Context) error {
 			fmt.Printf("Error while creating corpus: %v\n", err)
 			return err
 		}
-		hash := sha512.Sum512(elem)
+		hash := sha3.Sum512(elem)
 		filename := fmt.Sprintf("%v/%v", dir, common.Bytes2Hex(hash[:]))
 		if err := os.WriteFile(filename, elem, 0755); err != nil {
 			fmt.Printf("Error while writing corpus element: %v\n", err)

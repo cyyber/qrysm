@@ -330,7 +330,7 @@ var (
 	// GraffitiFileFlag specifies the file path to load graffiti values.
 	GraffitiFileFlag = &cli.StringFlag{
 		Name:  "graffiti-file",
-		Usage: "The path to a YAML file with graffiti values. Ordered graffiti restarts once when upgrading from SHA-256 file checksums.",
+		Usage: "The path to a YAML file with graffiti values. Ordered graffiti restarts once when upgrading to SHA3-512 file checksums.",
 	}
 	// ProposerSettingsFlag defines the path or URL to a file with proposer config.
 	ProposerSettingsFlag = &cli.StringFlag{
