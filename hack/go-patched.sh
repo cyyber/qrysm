@@ -25,6 +25,7 @@ set -euo pipefail
 # the same patches for Bazel.
 patches=(
     "github.com/libp2p/go-libp2p com_github_libp2p_go_libp2p-peer-id-sha3-512.patch"
+    "github.com/libp2p/go-libp2p-pubsub com_github_libp2p_go_libp2p_pubsub-idontwant-sha3-512.patch"
     "github.com/multiformats/go-multiaddr com_github_multiformats_go_multiaddr-peer-id-sha3-512.patch"
 )
 
@@ -40,10 +41,13 @@ fi
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 cache=${QRYSM_PATCHED_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/qrysm-patched}
 
-if command -v sha256sum > /dev/null; then
-    sha256() { sha256sum | cut -c1-16; }
+# Some systems ship an openssl command without SHA3 support.
+if openssl dgst -sha3-512 -r </dev/null >/dev/null 2>&1; then
+    sha3_512() { openssl dgst -sha3-512 -r | cut -d ' ' -f1; }
+elif command -v python3 >/dev/null; then
+    sha3_512() { python3 -c 'import hashlib, sys; print(hashlib.sha3_512(sys.stdin.buffer.read()).hexdigest())'; }
 else
-    sha256() { shasum -a 256 | cut -c1-16; }
+    die "SHA3-512 for patch cache keys requires OpenSSL with SHA3 support or Python 3"
 fi
 
 # The module file the build would use, and the other flags of GOFLAGS.
@@ -94,7 +98,7 @@ for entry in "${patches[@]}"; do
     fi
     [ -n "$version" ] && [ -d "$dir" ] || die "can't find the source of $module"
 
-    dest=$cache/$(echo "$module" | tr '/' '_')-$version-$(sha256 < "$patch_file")
+    dest=$cache/$(echo "$module" | tr '/' '_')-$version-$(sha3_512 < "$patch_file")
     if [ ! -d "$dest" ]; then
         # The copy is made beside its place and moved there when it is whole, so that
         # a directory which exists is always a complete one.
@@ -113,7 +117,7 @@ for entry in "${patches[@]}"; do
 done
 
 # The module file with the replacements, and its go.sum beside it.
-mod_dir=$cache/modfiles/$(printf '%s' "$base_mod" | sha256)
+mod_dir=$cache/modfiles/$(printf '%s' "$base_mod" | sha3_512)
 mkdir -p "$mod_dir"
 tmp=$(mktemp -d "$mod_dir/tmp.XXXXXX")
 cp "$base_mod" "$tmp/go.mod"

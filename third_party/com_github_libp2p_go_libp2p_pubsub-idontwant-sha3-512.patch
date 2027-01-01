@@ -1,0 +1,44 @@
+diff --git a/gossipsub.go b/gossipsub.go
+--- a/gossipsub.go
++++ b/gossipsub.go
+@@ -5,1 +5,1 @@
+-	"crypto/sha256"
++	"crypto/sha3"
+@@ -87,1 +87,1 @@
+-	payload [32]byte
++	payload [64]byte
+@@ -2336,2 +2336,4 @@
+-	if len(mid) > 32 || len(mid) == 0 {
+-		cs.payload = sha256.Sum256([]byte(mid))
++	// Store Qrysm's 64-byte message IDs directly. A zero length distinguishes
++	// hashed entries from literal IDs with the same payload.
++	if len(mid) > len(cs.payload) || len(mid) == 0 {
++		cs.payload = sha3.Sum512([]byte(mid))
+diff --git a/qrysm_checksum_test.go b/qrysm_checksum_test.go
+new file mode 100644
+--- /dev/null
++++ b/qrysm_checksum_test.go
+@@ -0,0 +1,23 @@
++package pubsub
++
++import (
++	"crypto/sha3"
++	"strings"
++	"testing"
++)
++
++func TestQrysmIDontWantChecksum(t *testing.T) {
++	id := sha3.Sum512(nil)
++	if got := computeChecksum(string(id[:])); got != (checksum{payload: id, length: 64}) {
++		t.Fatal("expected the full message ID as a literal key")
++	}
++	if computeChecksum("a") == computeChecksum("a\x00") {
++		t.Fatal("keys must preserve trailing zero bytes")
++	}
++	for _, mid := range []string{"", strings.Repeat("x", 65)} {
++		want := checksum{payload: sha3.Sum512([]byte(mid))}
++		if got := computeChecksum(mid); got != want {
++			t.Fatalf("expected a tagged SHA3-512 digest for %d bytes", len(mid))
++		}
++	}
++}

@@ -13,7 +13,8 @@ After running `update-go-pbs.sh` keep only the *.pb.go and *pb.gw.go for the pro
 
 This script runs the go command with the patches of `third_party/` applied which a program built
 with the go command needs, see `third_party/README.md`. Use it in place of `go` to build or test
-anything that starts a beacon node or creates a libp2p host:
+anything that starts a beacon node or creates a libp2p host. The script uses OpenSSL with
+SHA3-512 support or Python 3 to compute cache keys for patches and module file paths.
 
 ```
 hack/go-patched.sh build -o /tmp/beacon-chain ./cmd/beacon-chain

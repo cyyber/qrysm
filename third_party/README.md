@@ -19,6 +19,7 @@ unless really needed**
 - [Configuring Bazel](#configuring-bazel)
 - [Patches and the go command](#patches-and-the-go-command)
 - [Peer ID patches](#peer-id-patches)
+- [GossipSub cache patch](#gossipsub-cache-patch)
 
 ## Prerequisites
 
@@ -65,10 +66,9 @@ patch a dependency: `go build` and `go test` use the modules as they were publis
 the patches this makes no difference to a program built with the go command, since they only
 concern the Bazel build or code generation.
 
-The [peer ID patches](#peer-id-patches) change how a node behaves, so a program built with the go
-command needs them too. `hack/go-patched.sh` runs the go command with them: it copies the patched
-modules out of the module cache, applies the patch files of this directory to the copies, and
-runs go with a copy of `go.mod` which replaces the modules by the copies.
+The [peer ID patches](#peer-id-patches) and [GossipSub cache patch](#gossipsub-cache-patch)
+also apply to Go builds. `hack/go-patched.sh` copies the relevant modules from the module
+cache, patches the copies, and runs Go with a temporary module file that points to them.
 
 ```
 hack/go-patched.sh build -o /tmp/beacon-chain ./cmd/beacon-chain
@@ -100,4 +100,21 @@ When go-libp2p or go-multiaddr is updated, check that the patches still apply:
 ```
 patch --dry-run -p1 -d "$(go list -m -f '{{.Dir}}' github.com/libp2p/go-libp2p)" < third_party/com_github_libp2p_go_libp2p-peer-id-sha3-512.patch
 patch --dry-run -p1 -d "$(go list -m -f '{{.Dir}}' github.com/multiformats/go-multiaddr)" < third_party/com_github_multiformats_go_multiaddr-peer-id-sha3-512.patch
+```
+
+## GossipSub cache patch
+
+- `com_github_libp2p_go_libp2p_pubsub-idontwant-sha3-512.patch`
+
+The `IDONTWANT` cache stores Qrysm's 64-byte message IDs directly. It keeps the length
+for literal IDs and reserves length zero for SHA3-512 digests of empty or oversized
+inputs. This changes only local cache keys. Peers exchange the same message IDs.
+
+When updating go-libp2p-pubsub, check that the patch applies exactly and run the
+cache tests. `-mod=mod` resolves the upstream test dependencies in the wrapper's
+copy of `go.mod`.
+
+```
+patch --dry-run -F0 -p1 -d "$(go list -m -f '{{.Dir}}' github.com/libp2p/go-libp2p-pubsub)" < third_party/com_github_libp2p_go_libp2p_pubsub-idontwant-sha3-512.patch
+hack/go-patched.sh test -mod=mod -run '(?i)idontwant' github.com/libp2p/go-libp2p-pubsub
 ```

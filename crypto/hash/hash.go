@@ -3,12 +3,11 @@ package hash
 
 import (
 	"crypto/sha3"
+	"encoding/binary"
 	"errors"
 	"reflect"
 
-	"github.com/minio/highwayhash"
 	fastssz "github.com/prysmaticlabs/fastssz"
-	"github.com/theQRL/qrysm/encoding/bytesutil"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -45,11 +44,9 @@ func Proto(msg proto.Message) (result [64]byte, err error) {
 	return Hash512(data), nil
 }
 
-// Key used for FastSum64
-var fastSumHashKey = bytesutil.ToBytes32([]byte("hash_fast_sum64_key"))
-
-// FastSum64 returns a hash sum of the input data using highwayhash. This method is not secure, but
-// may be used as a quick identifier for objects where collisions are acceptable.
+// FastSum64 reads the first eight bytes of SHA3-512 as a little-endian integer.
+// Use this short identifier only for display names and tracing, where collisions are acceptable.
 func FastSum64(data []byte) uint64 {
-	return highwayhash.Sum64(data, fastSumHashKey[:])
+	sum := Hash512(data)
+	return binary.LittleEndian.Uint64(sum[:8])
 }

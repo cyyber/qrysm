@@ -24,6 +24,10 @@ func TestHash512_SHA3_512(t *testing.T) {
 	}
 }
 
+func TestFastSum64(t *testing.T) {
+	require.Equal(t, uint64(0x8a16571a0b8551b7), hash.FastSum64([]byte("abc")))
+}
+
 func BenchmarkHash512(b *testing.B) {
 	for b.Loop() {
 		hash.Hash512([]byte("abc"))

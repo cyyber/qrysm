@@ -196,7 +196,7 @@ def _impl(ctx):
                             "-lm",
                             "-no-canonical-prefixes",
                             "-fuse-ld=lld",
-                            "-Wl,--build-id=md5",
+                            "-Wl,--build-id=fast",
                             "-Wl,--hash-style=gnu",
                             "-Wl,-z,relro,-z,now",
                         ] + ["-L" + d for d in cross_system_lib_dirs],
