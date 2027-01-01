@@ -244,8 +244,8 @@ func transcriptHash(label string, parts ...[]byte) []byte {
 	var length [4]byte
 	write := func(b []byte) {
 		binary.BigEndian.PutUint32(length[:], uint32(len(b))) // #nosec G115 -- the parts are handshake messages and keys of a few kB
-		h.Write(length[:])
-		h.Write(b)
+		_, _ = h.Write(length[:])
+		_, _ = h.Write(b)
 	}
 	write([]byte(label))
 	for _, part := range parts {

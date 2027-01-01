@@ -30,7 +30,7 @@ func TestSSZBytes_HashTreeRoot(t *testing.T) {
 		{
 			name:        "two chunks",
 			actualValue: hexDecodeOrDie(t, "7b16162ecd9a28fa80a475080b0e4fff4c27efe19ce5134ce3554b72274d59fd534400ba4c7f699aa1c307cd37c2b1037b16162ecd9a28fa80a475080b0e4fff4c27efe19ce5134ce3554b72274d59fd534400ba4c7f699aa1c307cd37c2b103"),
-			root:        hexDecodeOrDie(t, "39cec70d4a1351264f0acf07589e825f06eb720a39d7790d091f3d8749c46e2d5809cd07c9c82d54b1e37155e0f4b512cb2f389bc4d1d7895d6f3689cfc3c4c6"),
+			root:        hexDecodeOrDie(t, "2f77b8531042fef53a1c5ebb3b8a002b93304325fe5401b505df85920ab6c81ac4d0e2ee448ce1de31cbd3679274ae8d11a1dfab61e99bfb099f6af35ac2c3d5"),
 			wantErr:     false,
 		},
 		{

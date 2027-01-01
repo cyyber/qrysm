@@ -147,12 +147,9 @@ func PackByChunk(serializedItems [][]byte) ([][bytesPerChunk]byte, error) {
 func MixInLength(root [64]byte, length []byte) [64]byte {
 	var hash [64]byte
 	h := sha3.New512()
-	h.Write(root[:])
-	h.Write(length)
-	// The hash interface never returns an error, for that reason
-	// we are not handling the error below. For reference, it is
-	// stated here https://golang.org/pkg/hash/#Hash
-	// #nosec G104
+	// hash.Hash.Write always accepts the entire input and returns a nil error.
+	_, _ = h.Write(root[:])
+	_, _ = h.Write(length)
 	h.Sum(hash[:0])
 	return hash
 }
