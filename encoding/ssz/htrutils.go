@@ -95,17 +95,25 @@ func SlashingsRoot(slashings []uint64) ([64]byte, error) {
 	return BitwiseMerkleize(slashingChunks, uint64(len(slashingChunks)), uint64(len(slashingChunks)))
 }
 
-// TransactionsRoot computes the HTR for the Transactions' property of the ExecutionPayload
-// The code was largely copy/pasted from the code generated to compute the HTR of the entire
-// ExecutionPayload.
+// EmptyListRoot returns the SSZ root of a list with zero elements.
+// chunkLimit is the maximum number of 64-byte chunks before mixing in the length.
+func EmptyListRoot(chunkLimit uint64) [64]byte {
+	var length [bytesPerChunk]byte
+	return MixInLength(MerkleizeVector(nil, chunkLimit), length[:])
+}
+
+// TransactionsRoot computes the SSZ root of the execution payload's transaction list.
 func TransactionsRoot(txs [][]byte) ([64]byte, error) {
-	txRoots := make([][64]byte, 0)
+	if len(txs) > fieldparams.MaxTxsPerPayloadLength {
+		return [64]byte{}, errors.Errorf("transaction count %d exceeds payload limit %d", len(txs), fieldparams.MaxTxsPerPayloadLength)
+	}
+	txRoots := make([][64]byte, len(txs))
 	for i := range txs {
 		rt, err := transactionRoot(txs[i])
 		if err != nil {
 			return [64]byte{}, err
 		}
-		txRoots = append(txRoots, rt)
+		txRoots[i] = rt
 	}
 
 	bytesRoot, err := BitwiseMerkleize(txRoots, uint64(len(txRoots)), fieldparams.MaxTxsPerPayloadLength)
@@ -146,14 +154,21 @@ func WithdrawalSliceRoot(withdrawals []*enginev1.Withdrawal, limit uint64) ([64]
 	return MixInLength(bytesRoot, bytesRootBufRoot), nil
 }
 
+const maxTransactionChunks = (fieldparams.MaxBytesPerTxLength + bytesPerChunk - 1) / bytesPerChunk
+
+// A zero-byte transaction is a byte list with a different limit from the payload's transaction list.
+var emptyTransactionRoot = EmptyListRoot(maxTransactionChunks)
+
 func transactionRoot(tx []byte) ([64]byte, error) {
+	if len(tx) == 0 {
+		return emptyTransactionRoot, nil
+	}
 	chunkedRoots, err := PackByChunk([][]byte{tx})
 	if err != nil {
 		return [64]byte{}, err
 	}
 
-	maxLength := (fieldparams.MaxBytesPerTxLength + 63) / 64
-	bytesRoot, err := BitwiseMerkleize(chunkedRoots, uint64(len(chunkedRoots)), uint64(maxLength))
+	bytesRoot, err := BitwiseMerkleize(chunkedRoots, uint64(len(chunkedRoots)), maxTransactionChunks)
 	if err != nil {
 		return [64]byte{}, errors.Wrap(err, "could not compute merkleization")
 	}

@@ -537,9 +537,9 @@ func TestSignAttestation(t *testing.T) {
 	validator.keyManager = newMockKeymanager(t, pk)
 	sig, sr, err := validator.signAtt(ctx, pk.pub, att.Data, att.Data.Slot)
 	require.NoError(t, err, "%x,%x,%v", sig, sr, err)
-	// proposer domain
-	require.DeepEqual(t, "5bc2f8f43d1c8fac8368450bb6f18397c5e7518fb210b44ec3f6a2d181b1c88b"+
-		"5f0bf27f29d83eac1fe6a0c9dab730b6ef3075085fb7688c1b79ec01cbbee246", hex.EncodeToString(sr[:]))
+	// SHA3-512 signing root for the attester domain.
+	require.DeepEqual(t, "0cd0fb47a48727a0a17f742cb4eccc7feeb79645da5f69cb8e1b7a0ed10cbf4e"+
+		"0671083133d2e2217dd116d252abcd38641aeb516b157a64bb1831e8f1d993ce", hex.EncodeToString(sr[:]))
 }
 
 func TestServer_WaitToSlotOneThird_CanWait(t *testing.T) {

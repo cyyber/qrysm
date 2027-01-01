@@ -33,9 +33,8 @@ var builderGetPayloadMissCount = promauto.NewCounter(prometheus.CounterOpts{
 	Help: "The number of get payload misses for validator requests to builder",
 })
 
-// emptyTransactionsRoot represents the returned value of ssz.TransactionsRoot([][]byte{}) and
-// can be used as a constant to avoid recomputing this value in every call.
-var emptyTransactionsRoot = [64]byte{95, 192, 148, 0, 8, 197, 250, 109, 230, 216, 255, 202, 161, 58, 178, 87, 250, 59, 168, 89, 120, 15, 84, 23, 234, 82, 61, 250, 118, 199, 114, 145, 199, 163, 116, 54, 85, 21, 37, 4, 247, 207, 209, 223, 155, 143, 20, 248, 178, 142, 72, 138, 171, 4, 242, 149, 193, 148, 15, 73, 13, 97, 91, 51}
+// Cache the SSZ root of an empty transaction list for builder header checks.
+var emptyTransactionsRoot = ssz.EmptyListRoot(fieldparams.MaxTxsPerPayloadLength)
 
 // blockBuilderTimeout is the maximum amount of time allowed for a block builder to respond to a
 // block request. This value is known as `BUILDER_PROPOSAL_DELAY_TOLERANCE` in builder spec.
