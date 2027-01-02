@@ -110,6 +110,7 @@ func (s *Service) spawnProcessAttestationsRoutine() {
 			log.WithError(err).Error("Could not wait to sync")
 			return
 		}
+		s.reconcileDeferredForkchoice()
 
 		reorgInterval := time.Second*time.Duration(params.BeaconConfig().SecondsPerSlot) - reorgLateBlockCountAttestations
 		ticker := slots.NewSlotTickerWithIntervals(s.genesisTime, []time.Duration{0, reorgInterval})
