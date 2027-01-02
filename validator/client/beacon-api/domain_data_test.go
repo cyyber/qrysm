@@ -2,6 +2,7 @@ package beacon_api
 
 import (
 	"context"
+	"crypto/sha3"
 	"errors"
 	"testing"
 
@@ -49,12 +50,9 @@ func TestGetDomainData_ValidDomainData(t *testing.T) {
 	assert.NoError(t, err)
 	require.NotNil(t, resp)
 
-	var expectedSignatureDomain []byte
-	expectedSignatureDomain = append(expectedSignatureDomain, domainType[:]...)
-	expectedSignatureDomain = append(expectedSignatureDomain, expectedForkDataRoot[:60]...)
-
-	assert.Equal(t, len(expectedSignatureDomain), len(resp.SignatureDomain))
-	assert.DeepEqual(t, expectedSignatureDomain, resp.SignatureDomain)
+	preimage := append([]byte("QRL-SIGNING-DOMAIN-v1"), domainType[:]...)
+	expected := sha3.Sum512(append(preimage, expectedForkDataRoot[:]...))
+	assert.DeepEqual(t, expected[:], resp.SignatureDomain)
 }
 
 func TestGetDomainData_GenesisError(t *testing.T) {

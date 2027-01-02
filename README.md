@@ -19,6 +19,13 @@ keys can stay the same. Recreate RANDAO commitments and update all static
 peer addresses, bootnodes and peer allowlists. The transport now uses
 `/qrl/pqsec/2` and HKDF-SHA3-512. Engine API JWTs still use HS512.
 
+From genesis, every signer and verifier computes the 64-byte signing domain as
+`SHA3-512("QRL-SIGNING-DOMAIN-v1" || domain_type || fork_data_root)`.
+Concatenate the ASCII tag without a terminator, the four domain type bytes
+and the complete 64-byte SSZ fork data root. The separate four-byte P2P fork
+digest is unchanged. Re-sign deposits and other pre-signed messages with
+the updated tools. External signers that derive domains must use this rule too.
+
 Upgrade the beacon node and validator together. Both the REST and gRPC duty responses carry a
 64-byte aggregator selection seed. Shuffling consumes 512 positions per digest,
 and proposer and sync committee sampling consume 64 draws per digest.

@@ -53,6 +53,25 @@ func TestDepositInput_GeneratesPb(t *testing.T) {
 	root, err := (&qrysmpb.SigningData{ObjectRoot: sr[:], Domain: domain}).HashTreeRoot()
 	require.NoError(t, err)
 	assert.Equal(t, true, sig.Verify(k1.PublicKey(), root[:]))
+
+	// A deposit signed before the domain change must be signed again.
+	t.Run("reject previous domain", func(t *testing.T) {
+		cfg := params.BeaconConfig()
+		forkRoot, err := (&qrysmpb.ForkData{
+			CurrentVersion:        cfg.GenesisForkVersion,
+			GenesisValidatorsRoot: cfg.ZeroHash[:],
+		}).HashTreeRoot()
+		require.NoError(t, err)
+		previous := append(cfg.DomainDeposit[:], forkRoot[:60]...)
+		oldRoot, err := signing.ComputeSigningRoot(testData, previous)
+		require.NoError(t, err)
+		oldSig, err := k1.SignDeterministic(oldRoot[:])
+		require.NoError(t, err)
+		oldDeposit := qrysmpb.CopyDepositData(result)
+		oldDeposit.Signature = oldSig.Marshal()
+		require.NoError(t, deposit.VerifyDepositSignature(oldDeposit, previous))
+		require.ErrorIs(t, signing.ErrSigFailedToVerify, deposit.VerifyDepositSignature(oldDeposit, domain))
+	})
 }
 
 func TestVerifyDepositSignature_ValidSig(t *testing.T) {

@@ -1,6 +1,7 @@
 package signing
 
 import (
+	"crypto/sha3"
 	"reflect"
 	"sync"
 
@@ -19,7 +20,7 @@ import (
 // ForkVersionByteLength length of fork version byte array.
 const ForkVersionByteLength = 4
 
-// DomainByteLength length of domain byte array.
+// DomainByteLength is the length of the domain type, before hashing.
 const DomainByteLength = 4
 
 // digestMap maps the fork version and genesis validator root to the
@@ -205,7 +206,7 @@ func BlockSignatureBatch(pub, signature, domain []byte, rootFunc func() ([64]byt
 	}, nil
 }
 
-// ComputeDomain returns the ML-DSA-87 signature domain. Nil inputs default to the
+// ComputeDomain returns a 64-byte signing domain. Nil inputs default to the
 // configured genesis fork version and a zero genesis validators root, respectively.
 // Fork versions must be 4 bytes and genesis validators roots must be 64 bytes.
 //
@@ -219,7 +220,7 @@ func BlockSignatureBatch(pub, signature, domain []byte, rootFunc func() ([64]byt
 //	if genesis_validators_root is None:
 //	    genesis_validators_root = Root()  # all bytes zero by default
 //	fork_data_root = compute_fork_data_root(fork_version, genesis_validators_root)
-//	return Domain(domain_type + fork_data_root[:60])
+//	return Domain(sha3_512(b"QRL-SIGNING-DOMAIN-v1" + domain_type + fork_data_root))
 func ComputeDomain(domainType [DomainByteLength]byte, forkVersion, genesisValidatorsRoot []byte) ([]byte, error) {
 	if forkVersion == nil {
 		forkVersion = params.BeaconConfig().GenesisForkVersion
@@ -232,15 +233,16 @@ func ComputeDomain(domainType [DomainByteLength]byte, forkVersion, genesisValida
 		return nil, err
 	}
 
-	return domain(domainType, forkDataRoot[:]), nil
+	return domain(domainType, forkDataRoot), nil
 }
 
-// This returns the ML-DSA-87 domain given by the domain type and fork data root.
-func domain(domainType [DomainByteLength]byte, forkDataRoot []byte) []byte {
-	var b []byte
-	b = append(b, domainType[:4]...)
-	b = append(b, forkDataRoot[:60]...)
-	return b
+// The tag, domain type and complete fork data root are fixed-width inputs.
+func domain(domainType [DomainByteLength]byte, forkDataRoot [fieldparams.RootLength]byte) []byte {
+	h := sha3.New512()
+	_, _ = h.Write([]byte("QRL-SIGNING-DOMAIN-v1"))
+	_, _ = h.Write(domainType[:])
+	_, _ = h.Write(forkDataRoot[:])
+	return h.Sum(nil)
 }
 
 // this returns the 64byte fork data root for the “current_version“ and “genesis_validators_root“.

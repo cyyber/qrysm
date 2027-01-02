@@ -7,13 +7,13 @@ import (
 	qrysmpb "github.com/theQRL/qrysm/proto/qrysm/v1alpha1"
 )
 
-// Domain returns the domain version for ml-dsa-87 private key to sign and verify.
+// Domain returns the signing domain for the fork active at epoch.
 //
 // Spec pseudocode definition:
 //
 //	def get_domain(state: BeaconState, domain_type: DomainType, epoch: Epoch=None) -> Domain:
 //	  """
-//	  Return the signature domain (fork version concatenated with domain type) of a message.
+//	  Return the signature domain for the message type and the fork active at epoch.
 //	  """
 //	  epoch = get_current_epoch(state) if epoch is None else epoch
 //	  fork_version = state.fork.previous_version if epoch < state.fork.epoch else state.fork.current_version
