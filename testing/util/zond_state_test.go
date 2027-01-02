@@ -2,9 +2,11 @@ package util
 
 import (
 	"context"
+	"fmt"
 	"testing"
 
 	"github.com/theQRL/qrysm/beacon-chain/core/helpers"
+	fieldparams "github.com/theQRL/qrysm/config/fieldparams"
 	"github.com/theQRL/qrysm/config/params"
 	"github.com/theQRL/qrysm/testing/require"
 )
@@ -28,6 +30,20 @@ func TestDeterministicGenesisStateZond(t *testing.T) {
 	st, k := DeterministicGenesisStateZond(t, params.BeaconConfig().MaxCommitteesPerSlot)
 	require.Equal(t, params.BeaconConfig().MaxCommitteesPerSlot, uint64(len(k)))
 	require.Equal(t, params.BeaconConfig().MaxCommitteesPerSlot, uint64(st.NumValidators()))
+}
+
+func TestDeterministicGenesisStateZondWithBlockHash(t *testing.T) {
+	original, _ := DeterministicGenesisStateZond(t, 16)
+	require.DeepEqual(t, original.ExecutionData().DepositRoot, original.ExecutionData().BlockHash)
+
+	hash := [fieldparams.ExecutionBlockHashLength]byte{1, 2, 3}
+	st, _ := DeterministicGenesisStateZondWithBlockHash(t, 16, fmt.Sprintf("0x%x", hash))
+	require.DeepEqual(t, original.ExecutionData().DepositRoot, st.ExecutionData().DepositRoot)
+	require.DeepEqual(t, original.GenesisValidatorsRoot(), st.GenesisValidatorsRoot())
+	require.DeepEqual(t, hash[:], st.ExecutionData().BlockHash)
+	mix, err := st.RandaoMixAtIndex(0)
+	require.NoError(t, err)
+	require.DeepEqual(t, hash[:], mix)
 }
 
 func TestGenesisBeaconStateZond(t *testing.T) {

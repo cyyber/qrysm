@@ -127,6 +127,13 @@ func TestReceiveBlock_Simulation(t *testing.T) {
 	require.Equal(t, genesis.EmissionRemaining()-total, headState.EmissionRemaining(), "Emission pool debit mismatch")
 }
 
+// These execution block hashes seed the duty schedules used by the balance
+// checks below. Keep them independent of the keys and signatures in the deposit root.
+const (
+	rewardBlockHash512  = "0x4c05733414be5ccae75163733ff07b46d70795d7aabc933726086fbd1070d51416bb2e785eec92b609e369548c8ce0454e12f833a1bce5195fdb48a1f93e471e"
+	rewardBlockHash2048 = "0x1fb3cfdb4fa4f76585c15e5ef189e50f9fb7eaca9a4cf15b22d88707f8c3c7d3fc87de1be982157959b4911fff7ed468669918e7837a0d5b6160740c302a4048"
+)
+
 func TestReceiveBlock_Simulation_MissedDuties(t *testing.T) {
 	ctx := context.Background()
 
@@ -136,7 +143,7 @@ func TestReceiveBlock_Simulation_MissedDuties(t *testing.T) {
 	totalSlots := uint64(numEpochs) * uint64(slotsPerEpoch)
 	t.Logf("SlotsPerEpoch: %d, totalSlots: %d", slotsPerEpoch, totalSlots)
 
-	genesis, keys := util.DeterministicGenesisStateZond(t, numValidators)
+	genesis, keys := util.DeterministicGenesisStateZondWithBlockHash(t, numValidators, rewardBlockHash512)
 
 	// Set genesis time far in the past so that any slot we test is in the past
 	genesisTime := uint64(qrysmTime.Now().Unix()) - 90000000
@@ -320,7 +327,7 @@ func TestReceiveBlock_Simulation_MissedDuties_WithLeak(t *testing.T) {
 	totalSlots := uint64(numEpochs) * uint64(slotsPerEpoch)
 	t.Logf("SlotsPerEpoch: %d, totalSlots: %d", slotsPerEpoch, totalSlots)
 
-	genesis, keys := util.DeterministicGenesisStateZond(t, numValidators)
+	genesis, keys := util.DeterministicGenesisStateZondWithBlockHash(t, numValidators, rewardBlockHash2048)
 
 	// Set genesis time far in the past so that any slot we test is in the past
 	genesisTime := uint64(qrysmTime.Now().Unix()) - 90000000
@@ -509,7 +516,7 @@ func TestReceiveBlock_Simulation_ProposerSlashing(t *testing.T) {
 	totalSlots := uint64(numEpochs) * uint64(slotsPerEpoch)
 	t.Logf("SlotsPerEpoch: %d, totalSlots: %d", slotsPerEpoch, totalSlots)
 
-	genesis, keys := util.DeterministicGenesisStateZond(t, numValidators)
+	genesis, keys := util.DeterministicGenesisStateZondWithBlockHash(t, numValidators, rewardBlockHash512)
 
 	// Set genesis time far in the past so that any slot we test is in the past
 	genesisTime := uint64(qrysmTime.Now().Unix()) - 90000000

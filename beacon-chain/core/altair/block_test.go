@@ -206,7 +206,9 @@ func TestProcessSyncCommittee_ProposerRewardOrder(t *testing.T) {
 	cfg := params.BeaconConfig()
 	helpers.ClearCache()
 	t.Cleanup(helpers.ClearCache)
-	base, keys := util.DeterministicGenesisStateZond(t, 16)
+	// Fix the initial RANDAO mix so deposit signatures cannot change the proposer.
+	const blockHash = "0x5777bb9b58c7ee98bef947f1d65e82739bbae5f4a3a50ab0ddba63a33aa8c1fb64ae5b65d4db8439ed11f9bda9c062181cf2a432bf987c30c375892396c28323"
+	base, keys := util.DeterministicGenesisStateZondWithBlockHash(t, 16, blockHash)
 	// At this slot, the real proposer sampler selects validator 0 even with
 	// zero effective balance, because its sampled random byte is zero.
 	require.NoError(t, base.SetSlot(1730))

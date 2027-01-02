@@ -17,6 +17,7 @@ import (
 	fieldparams "github.com/theQRL/qrysm/config/fieldparams"
 	"github.com/theQRL/qrysm/config/params"
 	"github.com/theQRL/qrysm/crypto/ml_dsa_87"
+	"github.com/theQRL/qrysm/encoding/bytesutil"
 	enginev1 "github.com/theQRL/qrysm/proto/engine/v1"
 	qrysmpb "github.com/theQRL/qrysm/proto/qrysm/v1alpha1"
 	"github.com/theQRL/qrysm/testing/require"
@@ -48,6 +49,13 @@ func DeterministicGenesisStateZondWithGenesisBlock(
 
 // DeterministicGenesisStateZond returns a genesis state in Zond format made using the deterministic deposits.
 func DeterministicGenesisStateZond(t testing.TB, numValidators uint64) (state.BeaconState, []ml_dsa_87.MLDSA87Key) {
+	return DeterministicGenesisStateZondWithBlockHash(t, numValidators, "")
+}
+
+// DeterministicGenesisStateZondWithBlockHash seeds the genesis RANDAO mixes
+// with the supplied execution block hash. An empty string uses the deposit root.
+func DeterministicGenesisStateZondWithBlockHash(t testing.TB, numValidators uint64, blockHashHex string) (state.BeaconState, []ml_dsa_87.MLDSA87Key) {
+	t.Helper()
 	deposits, privKeys, err := DeterministicDepositsAndKeys(numValidators)
 	if err != nil {
 		t.Fatal(errors.Wrapf(err, "failed to get %d deposits", numValidators))
@@ -55,6 +63,10 @@ func DeterministicGenesisStateZond(t testing.TB, numValidators uint64) (state.Be
 	executionData, err := DeterministicExecutionData(len(deposits))
 	if err != nil {
 		t.Fatal(errors.Wrapf(err, "failed to get executiondata for %d deposits", numValidators))
+	}
+	if blockHashHex != "" {
+		executionData.BlockHash, err = bytesutil.DecodeHexWithLength(blockHashHex, fieldparams.ExecutionBlockHashLength)
+		require.NoError(t, err)
 	}
 	beaconState, err := GenesisBeaconStateZond(context.Background(), deposits, uint64(0), executionData)
 	if err != nil {
