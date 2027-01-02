@@ -11,7 +11,6 @@ import (
 	"github.com/theQRL/qrysm/async"
 	"github.com/theQRL/qrysm/config/features"
 	field_params "github.com/theQRL/qrysm/config/fieldparams"
-	"github.com/theQRL/qrysm/crypto/ml_dsa_87"
 	"github.com/theQRL/qrysm/encoding/bytesutil"
 	"github.com/theQRL/qrysm/io/file"
 	keystorev1 "github.com/theQRL/qrysm/pkg/go-qrl-wallet-encryptor-keystore"
@@ -117,21 +116,12 @@ func (km *Keymanager) reloadAccountsFromKeystore(keystore *AccountsKeystoreRepre
 	if err := json.Unmarshal(encodedAccounts, newAccountsStore); err != nil {
 		return err
 	}
-	if len(newAccountsStore.PublicKeys) != len(newAccountsStore.Seeds) {
-		return errors.New("number of public and private keys in keystore do not match")
+	if err := km.initializeKeysCachesFromKeystore(newAccountsStore); err != nil {
+		return err
 	}
 	pubKeys := make([][field_params.MLDSA87PubkeyLength]byte, len(newAccountsStore.PublicKeys))
-	for i := 0; i < len(newAccountsStore.Seeds); i++ {
-		privKey, err := ml_dsa_87.SecretKeyFromSeed(newAccountsStore.Seeds[i])
-		if err != nil {
-			return errors.Wrap(err, "could not initialize private key")
-		}
-		pubKeyBytes := privKey.PublicKey().Marshal()
-		pubKeys[i] = bytesutil.ToBytes2592(pubKeyBytes)
-	}
-	km.accountsStore = newAccountsStore
-	if err := km.initializeKeysCachesFromKeystore(); err != nil {
-		return err
+	for i, publicKey := range newAccountsStore.PublicKeys {
+		pubKeys[i] = bytesutil.ToBytes2592(publicKey)
 	}
 	log.Info(keymanager.KeysReloaded)
 	km.accountsChangedFeed.Send(pubKeys)

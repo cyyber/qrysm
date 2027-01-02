@@ -1,6 +1,7 @@
 package local
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -166,23 +167,42 @@ func (*Keymanager) ValidatingAccountNames() ([]string, error) {
 	return names, nil
 }
 
-// Initialize public and secret key caches that are used to speed up the functions
-// FetchValidatingPublicKeys and Sign
-func (km *Keymanager) initializeKeysCachesFromKeystore() error {
-	lock.Lock()
-	count := len(km.accountsStore.Seeds)
-	keys := make([][field_params.MLDSA87PubkeyLength]byte, count)
-	cache := make(map[[field_params.MLDSA87PubkeyLength]byte]ml_dsa_87.MLDSA87Key, count)
-	for i, publicKey := range km.accountsStore.PublicKeys {
-		publicKey2592 := bytesutil.ToBytes2592(publicKey)
-		keys[i] = publicKey2592
-		secretKey, err := ml_dsa_87.SecretKeyFromSeed(km.accountsStore.Seeds[i])
-		if err != nil {
-			lock.Unlock()
-			return errors.Wrap(err, "failed to initialize keys caches from account keystore")
-		}
-		cache[publicKey2592] = secretKey
+// Validate every seed before writing a store or replacing the active keys.
+// A seed from an earlier wallet version can derive a different public key.
+func (store *accountStore) deriveKeys() (map[[field_params.MLDSA87PubkeyLength]byte]ml_dsa_87.MLDSA87Key, error) {
+	if len(store.PublicKeys) != len(store.Seeds) {
+		return nil, errors.New("number of public and private keys in keystore do not match")
 	}
+	cache := make(map[[field_params.MLDSA87PubkeyLength]byte]ml_dsa_87.MLDSA87Key, len(store.Seeds))
+	for i, publicKey := range store.PublicKeys {
+		secretKey, err := ml_dsa_87.SecretKeyFromSeed(store.Seeds[i])
+		if err != nil {
+			return nil, errors.Wrap(err, "could not initialize private key")
+		}
+		if !bytes.Equal(publicKey, secretKey.PublicKey().Marshal()) {
+			return nil, fmt.Errorf("keystore pubkey does not match derived public key at index %d (check wallet version)", i)
+		}
+		cache[bytesutil.ToBytes2592(publicKey)] = secretKey
+	}
+	return cache, nil
+}
+
+func (km *Keymanager) initializeKeysCachesFromKeystore(store *accountStore) error {
+	cache, err := store.deriveKeys()
+	if err != nil {
+		return err
+	}
+	km.installAccountStore(store, cache)
+	return nil
+}
+
+func (km *Keymanager) installAccountStore(store *accountStore, cache map[[field_params.MLDSA87PubkeyLength]byte]ml_dsa_87.MLDSA87Key) {
+	keys := make([][field_params.MLDSA87PubkeyLength]byte, len(store.PublicKeys))
+	for i, publicKey := range store.PublicKeys {
+		keys[i] = bytesutil.ToBytes2592(publicKey)
+	}
+	lock.Lock()
+	km.accountsStore = store
 	orderedPublicKeys = keys
 	mlDSA87KeysCache = cache
 	lock.Unlock()
@@ -191,7 +211,6 @@ func (km *Keymanager) initializeKeysCachesFromKeystore() error {
 	// Build the RANDAO onions off the critical path so the first proposal
 	// does not pay for it.
 	go warmRandaoOnions(keys)
-	return nil
 }
 
 // FetchValidatingPublicKeys fetches the list of active public keys from the local account keystores.
@@ -299,14 +318,10 @@ func (km *Keymanager) initializeAccountKeystore(ctx context.Context) error {
 	if err := json.Unmarshal(enc, store); err != nil {
 		return err
 	}
-	if len(store.PublicKeys) != len(store.Seeds) {
-		return errors.New("unequal number of public keys and private keys")
-	}
-	if len(store.PublicKeys) == 0 {
+	if len(store.PublicKeys) == 0 && len(store.Seeds) == 0 {
 		return nil
 	}
-	km.accountsStore = store
-	err = km.initializeKeysCachesFromKeystore()
+	err = km.initializeKeysCachesFromKeystore(store)
 	if err != nil {
 		return errors.Wrap(err, "failed to initialize keys caches")
 	}
@@ -333,6 +348,10 @@ func (km *Keymanager) SaveStoreAndReInitialize(ctx context.Context, store *accou
 
 // saveStoreAndReInitialize is SaveStoreAndReInitialize for callers that hold km.mu.
 func (km *Keymanager) saveStoreAndReInitialize(ctx context.Context, store *accountStore) error {
+	cache, err := store.deriveKeys()
+	if err != nil {
+		return errors.Wrap(err, "failed to initialize keys caches")
+	}
 	// Save the copy to disk
 	accountsKeystore, err := CreateAccountsKeystoreRepresentation(ctx, store, km.wallet.Password())
 	if err != nil {
@@ -347,12 +366,7 @@ func (km *Keymanager) saveStoreAndReInitialize(ctx context.Context, store *accou
 		return err
 	}
 
-	// Reinitialize account store and cache
-	// This will update the in-memory information instead of reading from the file itself for safety concerns
-	km.accountsStore = store
-	if err := km.initializeKeysCachesFromKeystore(); err != nil {
-		return errors.Wrap(err, "failed to initialize keys caches")
-	}
+	km.installAccountStore(store, cache)
 	if existedPreviously {
 		// The accounts file watcher started with the keymanager observes this
 		// write and notifies accountsChangedFeed subscribers.
@@ -430,15 +444,12 @@ func (km *Keymanager) createOrUpdateInMemoryAccountsStore(_ context.Context, see
 			"number of private keys and public keys is not equal: %d != %d", len(seeds), len(publicKeys),
 		)
 	}
-	if km.accountsStore == nil {
-		km.accountsStore = &accountStore{
-			Seeds:      seeds,
-			PublicKeys: publicKeys,
-		}
-	} else {
-		updateAccountsStoreKeys(km.accountsStore, seeds, publicKeys)
+	store := &accountStore{Seeds: seeds, PublicKeys: publicKeys}
+	if km.accountsStore != nil {
+		store = km.accountsStore.Copy()
+		updateAccountsStoreKeys(store, seeds, publicKeys)
 	}
-	err := km.initializeKeysCachesFromKeystore()
+	err := km.initializeKeysCachesFromKeystore(store)
 	if err != nil {
 		return errors.Wrap(err, "failed to initialize keys caches")
 	}

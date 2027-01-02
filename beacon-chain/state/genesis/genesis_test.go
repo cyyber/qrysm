@@ -87,5 +87,5 @@ func TestEmbeddedGenesisSupply(t *testing.T) {
 	fresh, err := st.ToProto().(*qrysmpb.BeaconStateZond).HashTreeRoot()
 	require.NoError(t, err)
 	require.Equal(t, fresh, root)
-	require.Equal(t, "0xc81964e26aa21f7579f7be4401d9522ec4d481de940c9446197937718de77145304980e74892dc5638886be68d116208092fe346494aaeedb525f22cf198e5ca", fmt.Sprintf("%#x", root))
+	require.Equal(t, "0xe0647fa86c11c3d8fc3411b3fefe81e67ce954c6c561d6bed03b47b97e029e9c40e93dcb21acaca2644c789e20dc01a67f553ab93e28245b4cb6961f27c144c2", fmt.Sprintf("%#x", root))
 }

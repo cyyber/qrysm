@@ -43,7 +43,7 @@ func TestLocalKeymanager_FetchValidatingPublicKeys(t *testing.T) {
 		dr.accountsStore.PublicKeys = append(dr.accountsStore.PublicKeys, pubKey[:])
 		dr.accountsStore.Seeds = append(dr.accountsStore.Seeds, privKey.Marshal())
 	}
-	require.NoError(t, dr.initializeKeysCachesFromKeystore())
+	require.NoError(t, dr.initializeKeysCachesFromKeystore(dr.accountsStore))
 	publicKeys, err := dr.FetchValidatingPublicKeys(ctx)
 	require.NoError(t, err)
 	assert.Equal(t, numAccounts, len(publicKeys))
@@ -51,6 +51,44 @@ func TestLocalKeymanager_FetchValidatingPublicKeys(t *testing.T) {
 	// therefore the results must be in the same order as the order in which the accounts were derived
 	for i, key := range wantedPubKeys {
 		assert.Equal(t, key, publicKeys[i])
+	}
+}
+
+func TestLocalKeymanager_RejectsMismatchedWalletDerivation(t *testing.T) {
+	ctx := context.Background()
+	km, keys := newKeymanagerWithRandomAccounts(t, 2)
+	defer ResetCaches()
+	original := km.accountsStore
+	bad := original.Copy()
+	bad.Seeds[0], bad.Seeds[1] = bad.Seeds[1], bad.Seeds[0]
+	const mismatch = "keystore pubkey does not match derived public key"
+
+	// Reject the store before overwriting the existing file.
+	before, err := km.wallet.ReadFileAtPath(ctx, AccountsPath, AccountsKeystoreFileName)
+	require.NoError(t, err)
+	require.ErrorContains(t, mismatch, km.SaveStoreAndReInitialize(ctx, bad))
+	after, err := km.wallet.ReadFileAtPath(ctx, AccountsPath, AccountsKeystoreFileName)
+	require.NoError(t, err)
+	require.DeepEqual(t, before, after)
+
+	// A mismatched file must neither replace existing signers nor load at startup.
+	keystore, err := CreateAccountsKeystoreRepresentation(ctx, bad, km.wallet.Password())
+	require.NoError(t, err)
+	require.ErrorContains(t, mismatch, km.reloadAccountsFromKeystore(keystore))
+	encoded, err := json.Marshal(keystore)
+	require.NoError(t, err)
+	_, err = km.wallet.WriteFileAtPath(ctx, AccountsPath, AccountsKeystoreFileName, encoded)
+	require.NoError(t, err)
+	_, err = NewKeymanager(ctx, &SetupConfig{Wallet: km.wallet})
+	require.ErrorContains(t, mismatch, err)
+	require.Equal(t, original, km.accountsStore)
+	got, err := km.FetchValidatingPublicKeys(ctx)
+	require.NoError(t, err)
+	require.DeepEqual(t, keys, got)
+	seeds, err := km.FetchValidatingSeeds(ctx)
+	require.NoError(t, err)
+	for i, seed := range seeds {
+		require.DeepEqual(t, original.Seeds[i], seed[:])
 	}
 }
 
@@ -141,7 +179,7 @@ func TestLocalKeymanager_FetchValidatingSeeds(t *testing.T) {
 		dr.accountsStore.PublicKeys = append(dr.accountsStore.PublicKeys, pubKey[:])
 		dr.accountsStore.Seeds = append(dr.accountsStore.Seeds, seedData)
 	}
-	require.NoError(t, dr.initializeKeysCachesFromKeystore())
+	require.NoError(t, dr.initializeKeysCachesFromKeystore(dr.accountsStore))
 	seeds, err := dr.FetchValidatingSeeds(ctx)
 	require.NoError(t, err)
 	assert.Equal(t, numAccounts, len(seeds))
@@ -197,7 +235,7 @@ func newKeymanagerWithRandomAccounts(t *testing.T, numAccounts int) (*Keymanager
 	require.Equal(t, len(store.PublicKeys), len(store.Seeds))
 	require.NotEqual(t, 0, len(store.PublicKeys))
 	dr.accountsStore = store
-	require.NoError(t, dr.initializeKeysCachesFromKeystore())
+	require.NoError(t, dr.initializeKeysCachesFromKeystore(dr.accountsStore))
 	publicKeys, err := dr.FetchValidatingPublicKeys(ctx)
 	require.NoError(t, err)
 	require.Equal(t, len(publicKeys), len(store.PublicKeys))

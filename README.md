@@ -14,9 +14,9 @@ This revision uses SHA3-512 from genesis for the SSZ and deposit trees,
 RANDAO commitments, validator duties, peer IDs and gossip message IDs.
 Use a matching go-qrl with the SHA3-512 deposit root precompile at `0x01`.
 Upgrade beacon nodes and bootnodes together to QRL discovery packet version 2.
-Regenerate deposits and both genesis files together. Validator signing
-keys can stay the same. Recreate RANDAO commitments and update all static
-peer addresses, bootnodes and peer allowlists. The transport now uses
+Regenerate deposits and both genesis files together. Recreate RANDAO
+commitments and update all static peer addresses, bootnodes and peer
+allowlists. The transport now uses
 `/qrl/pqsec/2` and HKDF-SHA3-512. Engine API JWTs still use HS512.
 
 From genesis, every signer and verifier computes the 64-byte signing domain as
@@ -36,8 +36,14 @@ a separate fork before deploying on an existing chain.
 
 Deterministic interop keys now use 48 bytes of SHAKE256 output over the
 32-byte little-endian validator index. Anyone can derive these test keys.
-Regenerate interop keys and genesis together. Normal wallet seed recovery
-is unchanged.
+Regenerate interop keys and genesis together.
+
+With go-qrllib v0.12.0, ML-DSA-87 key generation takes the first 32 bytes
+of SHAKE256 over the three-byte wallet descriptor followed by the 48-byte
+seed. A v0.11 seed or mnemonic now produces a different validator key and
+address. Keep the original software and backups for existing keys. For a
+fresh network, generate new validator keystores and signed deposits, and
+verify the withdrawal and fee recipient addresses before starting.
 
 Ordered graffiti restarts at the first entry once, when the validator
 replaces its stored file checksum with SHA3-512.
