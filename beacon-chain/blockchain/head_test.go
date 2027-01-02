@@ -318,6 +318,24 @@ func TestSaveHead_EventExecutionStatus(t *testing.T) {
 
 func Test_notifyNewHeadEvent(t *testing.T) {
 	ctx := context.Background()
+	newHeadStateRoot := [64]byte{2}
+	newHeadRoot := [64]byte{3}
+	emit := func(t *testing.T, srv *Service, slot primitives.Slot, st state.BeaconState) *qrlpb.EventHead {
+		t.Helper()
+		// Feed.Send delivers to this channel before returning. Leave room for
+		// a duplicate so the count assertion can report it without blocking.
+		events := make(chan *feed.Event, 2)
+		sub := srv.cfg.StateNotifier.StateFeed().Subscribe(events)
+		defer sub.Unsubscribe()
+
+		require.NoError(t, srv.notifyNewHeadEvent(ctx, slot, st, newHeadStateRoot[:], newHeadRoot[:], false))
+		require.Equal(t, 1, len(events))
+		event := <-events
+		require.Equal(t, statefeed.NewHead, int(event.Type))
+		head, ok := event.Data.(*qrlpb.EventHead)
+		require.Equal(t, true, ok)
+		return head
+	}
 
 	// notifyNewHeadEvent looks up the parent block's slot in forkchoice to
 	// decide whether an epoch transition occurred. Tests therefore need a
@@ -331,25 +349,16 @@ func Test_notifyNewHeadEvent(t *testing.T) {
 
 	t.Run("genesis_state_root", func(t *testing.T) {
 		bState, _ := util.DeterministicGenesisStateZond(t, 10)
-		notifier := &mock.MockStateNotifier{RecordEvents: true}
 		srv := &Service{
 			cfg: &config{
-				StateNotifier:   notifier,
+				StateNotifier:   &mock.MockStateNotifier{},
 				ForkChoiceStore: doublylinkedtree.New(),
 			},
 			originBlockRoot: [64]byte{1},
 		}
 		// bState is a genesis state; its latest block header's parent is zeros.
 		insertParent(t, srv, [64]byte{}, 0)
-		newHeadStateRoot := [64]byte{2}
-		newHeadRoot := [64]byte{3}
-		err := srv.notifyNewHeadEvent(ctx, 1, bState, newHeadStateRoot[:], newHeadRoot[:], false)
-		require.NoError(t, err)
-		events := notifier.ReceivedEvents()
-		require.Equal(t, 1, len(events))
-
-		eventHead, ok := events[0].Data.(*qrlpb.EventHead)
-		require.Equal(t, true, ok)
+		eventHead := emit(t, srv, 1, bState)
 		wanted := &qrlpb.EventHead{
 			Slot:                      1,
 			Block:                     newHeadRoot[:],
@@ -362,11 +371,10 @@ func Test_notifyNewHeadEvent(t *testing.T) {
 	})
 	t.Run("non_genesis_values", func(t *testing.T) {
 		bState, _ := util.DeterministicGenesisStateZond(t, 10)
-		notifier := &mock.MockStateNotifier{RecordEvents: true}
 		genesisRoot := [64]byte{1}
 		srv := &Service{
 			cfg: &config{
-				StateNotifier:   notifier,
+				StateNotifier:   &mock.MockStateNotifier{},
 				ForkChoiceStore: doublylinkedtree.New(),
 			},
 			originBlockRoot: genesisRoot,
@@ -378,15 +386,7 @@ func Test_notifyNewHeadEvent(t *testing.T) {
 		require.NoError(t, err)
 		require.NoError(t, bState.SetSlot(epoch1Start))
 
-		newHeadStateRoot := [64]byte{2}
-		newHeadRoot := [64]byte{3}
-		err = srv.notifyNewHeadEvent(ctx, epoch2Start, bState, newHeadStateRoot[:], newHeadRoot[:], false)
-		require.NoError(t, err)
-		events := notifier.ReceivedEvents()
-		require.Equal(t, 1, len(events))
-
-		eventHead, ok := events[0].Data.(*qrlpb.EventHead)
-		require.Equal(t, true, ok)
+		eventHead := emit(t, srv, epoch2Start, bState)
 		wanted := &qrlpb.EventHead{
 			Slot:                      epoch2Start,
 			Block:                     newHeadRoot[:],
@@ -403,11 +403,10 @@ func Test_notifyNewHeadEvent(t *testing.T) {
 	// true (previous behavior used IsEpochStart and would report false).
 	t.Run("epoch_transition_skipped_boundary", func(t *testing.T) {
 		bState, _ := util.DeterministicGenesisStateZond(t, 10)
-		notifier := &mock.MockStateNotifier{RecordEvents: true}
 		genesisRoot := [64]byte{1}
 		srv := &Service{
 			cfg: &config{
-				StateNotifier:   notifier,
+				StateNotifier:   &mock.MockStateNotifier{},
 				ForkChoiceStore: doublylinkedtree.New(),
 			},
 			originBlockRoot: genesisRoot,
@@ -427,14 +426,7 @@ func Test_notifyNewHeadEvent(t *testing.T) {
 		require.NoError(t, bState.SetLatestBlockHeader(hdr))
 		require.NoError(t, bState.SetSlot(newHeadSlot))
 
-		newHeadStateRoot := [64]byte{2}
-		newHeadRoot := [64]byte{3}
-		require.NoError(t, srv.notifyNewHeadEvent(ctx, newHeadSlot, bState, newHeadStateRoot[:], newHeadRoot[:], false))
-
-		events := notifier.ReceivedEvents()
-		require.Equal(t, 1, len(events))
-		eventHead, ok := events[0].Data.(*qrlpb.EventHead)
-		require.Equal(t, true, ok)
+		eventHead := emit(t, srv, newHeadSlot, bState)
 		require.Equal(t, false, slots.IsEpochStart(newHeadSlot), "test setup: head slot must not be an epoch start")
 		require.Equal(t, true, eventHead.EpochTransition, "epoch transition must be reported across a skipped boundary")
 	})
@@ -444,11 +436,10 @@ func Test_notifyNewHeadEvent(t *testing.T) {
 	// an all-zero PreviousDutyDependentRoot.
 	t.Run("previous_dependent_root_zero_falls_back_to_origin", func(t *testing.T) {
 		bState, _ := util.DeterministicGenesisStateZond(t, 10)
-		notifier := &mock.MockStateNotifier{RecordEvents: true}
 		genesisRoot := [64]byte{0xAB}
 		srv := &Service{
 			cfg: &config{
-				StateNotifier:   notifier,
+				StateNotifier:   &mock.MockStateNotifier{},
 				ForkChoiceStore: doublylinkedtree.New(),
 			},
 			originBlockRoot: genesisRoot,
@@ -461,14 +452,7 @@ func Test_notifyNewHeadEvent(t *testing.T) {
 		require.NoError(t, err)
 		require.NoError(t, bState.SetSlot(newHeadSlot))
 
-		newHeadStateRoot := [64]byte{2}
-		newHeadRoot := [64]byte{3}
-		require.NoError(t, srv.notifyNewHeadEvent(ctx, newHeadSlot, bState, newHeadStateRoot[:], newHeadRoot[:], false))
-
-		events := notifier.ReceivedEvents()
-		require.Equal(t, 1, len(events))
-		eventHead, ok := events[0].Data.(*qrlpb.EventHead)
-		require.Equal(t, true, ok)
+		eventHead := emit(t, srv, newHeadSlot, bState)
 		assert.DeepEqual(t, genesisRoot[:], eventHead.PreviousDutyDependentRoot)
 		assert.DeepEqual(t, genesisRoot[:], eventHead.CurrentDutyDependentRoot)
 	})
@@ -478,24 +462,16 @@ func Test_notifyNewHeadEvent(t *testing.T) {
 	// "could not obtain parent slot in forkchoice".
 	t.Run("zero_head_slot", func(t *testing.T) {
 		bState, _ := util.DeterministicGenesisStateZond(t, 10)
-		notifier := &mock.MockStateNotifier{RecordEvents: true}
 		srv := &Service{
 			cfg: &config{
-				StateNotifier:   notifier,
+				StateNotifier:   &mock.MockStateNotifier{},
 				ForkChoiceStore: doublylinkedtree.New(),
 			},
 			originBlockRoot: [64]byte{1},
 		}
 		// Nothing is inserted into forkchoice: the genesis parent (zero root)
 		// is unknown to it.
-		newHeadStateRoot := [64]byte{2}
-		newHeadRoot := [64]byte{3}
-		require.NoError(t, srv.notifyNewHeadEvent(ctx, 0, bState, newHeadStateRoot[:], newHeadRoot[:], false))
-		events := notifier.ReceivedEvents()
-		require.Equal(t, 1, len(events))
-
-		eventHead, ok := events[0].Data.(*qrlpb.EventHead)
-		require.Equal(t, true, ok)
+		eventHead := emit(t, srv, 0, bState)
 		wanted := &qrlpb.EventHead{
 			Slot:                      0,
 			Block:                     newHeadRoot[:],
@@ -513,13 +489,12 @@ func Test_notifyNewHeadEvent(t *testing.T) {
 	t.Run("parent_pruned_from_forkchoice", func(t *testing.T) {
 		spe := params.BeaconConfig().SlotsPerEpoch
 		newHeadSlot := spe + 2
-		setup := func(t *testing.T, parentRoot, prevEpochLastRoot [64]byte) (*Service, *mock.MockStateNotifier, state.BeaconState) {
+		setup := func(t *testing.T, parentRoot, prevEpochLastRoot [64]byte) (*Service, state.BeaconState) {
 			t.Helper()
 			bState, _ := util.DeterministicGenesisStateZond(t, 10)
-			notifier := &mock.MockStateNotifier{RecordEvents: true}
 			srv := &Service{
 				cfg: &config{
-					StateNotifier:   notifier,
+					StateNotifier:   &mock.MockStateNotifier{},
 					ForkChoiceStore: doublylinkedtree.New(),
 				},
 				originBlockRoot: [64]byte{1},
@@ -532,33 +507,21 @@ func Test_notifyNewHeadEvent(t *testing.T) {
 			// Record the root of the last block before the head's epoch, as a
 			// real post-state would have it.
 			require.NoError(t, bState.UpdateBlockRootAtIndex(uint64(spe-1), prevEpochLastRoot))
-			return srv, notifier, bState
+			return srv, bState
 		}
-		emit := func(t *testing.T, srv *Service, notifier *mock.MockStateNotifier, bState state.BeaconState) *qrlpb.EventHead {
-			t.Helper()
-			newHeadStateRoot := [64]byte{2}
-			newHeadRoot := [64]byte{3}
-			require.NoError(t, srv.notifyNewHeadEvent(ctx, newHeadSlot, bState, newHeadStateRoot[:], newHeadRoot[:], false))
-			events := notifier.ReceivedEvents()
-			require.Equal(t, 1, len(events))
-			eventHead, ok := events[0].Data.(*qrlpb.EventHead)
-			require.Equal(t, true, ok)
-			return eventHead
-		}
-
 		t.Run("parent_in_previous_epoch", func(t *testing.T) {
 			// Parent is the last block of epoch 0 (slots spe..spe+1 skipped),
 			// so it is the block root recorded at slot spe-1.
 			parentRoot := [64]byte{0xAA}
-			srv, notifier, bState := setup(t, parentRoot, parentRoot)
-			require.Equal(t, true, emit(t, srv, notifier, bState).EpochTransition)
+			srv, bState := setup(t, parentRoot, parentRoot)
+			require.Equal(t, true, emit(t, srv, newHeadSlot, bState).EpochTransition)
 		})
 		t.Run("parent_in_same_epoch", func(t *testing.T) {
 			// Parent is at slot spe+1 (same epoch as the head); the block at
 			// slot spe-1 is some earlier ancestor.
 			parentRoot := [64]byte{0xBB}
-			srv, notifier, bState := setup(t, parentRoot, [64]byte{0xCC})
-			require.Equal(t, false, emit(t, srv, notifier, bState).EpochTransition)
+			srv, bState := setup(t, parentRoot, [64]byte{0xCC})
+			require.Equal(t, false, emit(t, srv, newHeadSlot, bState).EpochTransition)
 		})
 	})
 }
