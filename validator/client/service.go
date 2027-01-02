@@ -69,6 +69,7 @@ type ValidatorService struct {
 	endpoint              string
 	ctx                   context.Context
 	validator             iface.Validator
+	dutyAwareShutdown     *dutyAwareShutdownTracker
 	db                    db.Database
 	grpcHeaders           []string
 	graffiti              []byte
@@ -118,6 +119,7 @@ func NewValidatorService(ctx context.Context, cfg *Config) (*ValidatorService, e
 		grpcRetryDelay:        cfg.GrpcRetryDelay,
 		grpcHeaders:           strings.Split(cfg.GrpcHeadersFlag, ","),
 		validator:             cfg.Validator,
+		dutyAwareShutdown:     newDutyAwareShutdownTracker(),
 		db:                    cfg.ValDB,
 		wallet:                cfg.Wallet,
 		walletInitializedFeed: cfg.WalletInitializedFeed,
@@ -196,6 +198,7 @@ func (v *ValidatorService) Start() {
 	}
 
 	valStruct := &validator{
+		dutyAwareShutdown:              v.dutyAwareShutdown,
 		db:                             v.db,
 		validatorClient:                validatorClient,
 		dutyDependentRootProvider:      beaconApi.NewDutyDependentRootsProvider(v.conn.GetBeaconApiUrl(), dutyDependentRootTimeout),
@@ -241,6 +244,12 @@ func (v *ValidatorService) Start() {
 
 	v.validator = valStruct
 	go runWithRecovery(v.ctx, v.validator, v.waitForRunnerRecovery)
+}
+
+// WaitForDutyAwareShutdown blocks until the validator client can be stopped and restarted
+// without missing any rewarded duty, or until the context is done.
+func (v *ValidatorService) WaitForDutyAwareShutdown(ctx context.Context) {
+	v.dutyAwareShutdown.wait(ctx)
 }
 
 // Stop the validator service.
